@@ -2,6 +2,15 @@
    assets/map-engine.js. V2 uses hourly NOAA run metadata, not its gateway snapshot. */
 (function(root){
   'use strict';
+  function selectSource({choice='auto',time,interacted=false,now=Date.now()}={}){
+    if(choice==='forecast'||choice==='onedata')return choice;
+    return interacted&&Number.isFinite(Date.parse(time))&&Math.abs(Date.parse(time)-Number(new Date(now)))>24*3600000?'forecast':'onedata';
+  }
+  function arrowShape(dx,dy,speed){
+    const n=Math.hypot(dx,dy);if(!n||!Number.isFinite(speed)||speed<.05)return null;
+    const x=dx/n,y=dy/n,length=Math.min(11,6+Math.sqrt(speed)),head=Math.min(2.8,length*.28),half=length/2;
+    return {tail:[-x*half,-y*half],tip:[x*half,y*half],left:[x*(half-head)-y*head*.55,y*(half-head)+x*head*.55],right:[x*(half-head)+y*head*.55,y*(half-head)-x*head*.55]};
+  }
   function validate(data){
     if(!['noaa_gfs_10m_wind','onedata_gfs_10m_wind'].includes(data?.dataset_id)||data.native_resolution_degrees!==.25||data.height_m!==10||data.unit!=='m/s'||data.row_order!=='south_to_north'||data.column_order!=='west_to_east'||data.flattening!=='row_major')throw Error('Invalid GFS wind contract');
     for(const axis of [data.latitudes,data.longitudes])if(!Array.isArray(axis)||axis.length<2||axis.some((v,i)=>!Number.isFinite(v)||i&&Math.abs(v-axis[i-1]-.25)>1e-6))throw Error('Invalid GFS axes');
@@ -49,17 +58,18 @@
       raf=0;if(!enabled||!frame||document.hidden)return;
       raf=requestAnimationFrame(animate);if(moving||now-last<45)return;
       const dt=Math.min((now-last)/1000||.045,.09);last=now;
-      const {x:w,y:h}=map.getSize();ctx.globalCompositeOperation='destination-in';ctx.fillStyle='rgba(0,0,0,.89)';ctx.fillRect(0,0,w,h);ctx.globalCompositeOperation='source-over';
-      const count=Math.min(w<700?350:850,Math.floor(w*h/900));while(particles.length<count)particles.push(seed());
+      const {x:w,y:h}=map.getSize();ctx.clearRect(0,0,w,h);
+      const count=Math.min(w<700?180:440,Math.floor(w*h/1600));while(particles.length<count)particles.push(seed());
       const paths=[new Path2D(),new Path2D(),new Path2D()];
-      const acceleration=9000/2**Math.max(0,map.getZoom()-8);
+      const acceleration=2400/2**Math.max(0,map.getZoom()-8);
       particles.forEach((p,i)=>{const v=sample(frame,data,p.lon,p.lat);if(!v||p.age++>90||v.speed<.05){particles[i]=seed();return;}
         const a=map.latLngToContainerPoint([p.lat,p.lon]);p.lon+=v.u*dt*acceleration/(111320*Math.cos(p.lat*Math.PI/180));p.lat+=v.v*dt*acceleration/111320;
         const b=map.latLngToContainerPoint([p.lat,p.lon]);if(b.x<0||b.y<0||b.x>w||b.y>h){particles[i]=seed();return;}
-        const path=paths[v.speed<4?0:v.speed<8?1:2];path.moveTo(a.x,a.y);
-        if(reduced.matches){const dx=b.x-a.x,dy=b.y-a.y,length=Math.min(24,9+v.speed),n=Math.hypot(dx,dy)||1;path.lineTo(a.x+dx/n*length,a.y+dy/n*length);}else path.lineTo(b.x,b.y);
+        const path=paths[v.speed<4?0:v.speed<8?1:2],g=arrowShape(b.x-a.x,b.y-a.y,v.speed);if(!g)return;
+        path.moveTo(a.x+g.tail[0],a.y+g.tail[1]);path.lineTo(a.x+g.tip[0],a.y+g.tip[1]);
+        path.moveTo(a.x+g.left[0],a.y+g.left[1]);path.lineTo(a.x+g.tip[0],a.y+g.tip[1]);path.lineTo(a.x+g.right[0],a.y+g.right[1]);
       });
-      ctx.lineWidth=1.1;['#377fba','#159caa','#7b69b4'].forEach((c,i)=>{ctx.strokeStyle=c;ctx.stroke(paths[i]);});
+      ctx.lineWidth=.85;ctx.lineCap='round';ctx.lineJoin='round';['#377fba','#159caa','#7b69b4'].forEach((c,i)=>{ctx.strokeStyle=c;ctx.stroke(paths[i]);});
       if(reduced.matches){cancelAnimationFrame(raf);raf=0;}
     }
     function start(){if(!raf&&enabled&&frame&&!document.hidden)raf=requestAnimationFrame(animate);}
@@ -70,5 +80,5 @@
     return {setTime,toggle,setData:value=>{if(value)validate(value);data=value;frame=null;clear();},setOpacity:value=>canvas.style.opacity=String(Math.max(0,Math.min(1,value))),sample:(lon,lat)=>data?sample(frame,data,lon,lat):null,
       get available(){return !!frame;},get frame(){return frame;},destroy(){cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',visibility);canvas.remove();}};
   }
-  const api={validate,vector,sample,frameAt,attach};if(typeof module==='object'&&module.exports)module.exports=api;else root.GFSWind=api;
+  const api={validate,vector,sample,frameAt,attach,selectSource,arrowShape};if(typeof module==='object'&&module.exports)module.exports=api;else root.GFSWind=api;
 })(typeof globalThis==='undefined'?this:globalThis);
