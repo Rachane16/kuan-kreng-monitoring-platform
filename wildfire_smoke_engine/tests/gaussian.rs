@@ -137,6 +137,7 @@ fn regional_equal_area_projection_roundtrip() {
 }
 #[test]
 fn marching_squares_all_16_cases_saddles_and_linear_edges() {
+    let mut fixture = vec![];
     for mask in 0..16 {
         let v: Vec<f64> = (0..4)
             .map(|i| if mask & (1 << i) != 0 { 2. } else { 0. })
@@ -144,6 +145,7 @@ fn marching_squares_all_16_cases_saddles_and_linear_edges() {
         let bands = contour::ContourBuilder::new(2, 2, true)
             .isobands(&v, &[0.5, 1.5, 3.])
             .unwrap();
+        fixture.push(serde_json::json!({"case":mask,"features":bands.iter().map(|b|b.to_geojson()).collect::<Vec<_>>()}));
         for b in bands {
             for p in &b.geometry().0 {
                 for ring in std::iter::once(p.exterior()).chain(p.interiors()) {
@@ -153,6 +155,11 @@ fn marching_squares_all_16_cases_saddles_and_linear_edges() {
                 }
             }
         }
+    }
+    if let Ok(path) = std::env::var("KK_CONTOUR_TEST_FIXTURE") {
+        let p = std::path::Path::new(&path);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, serde_json::to_vec(&fixture).unwrap()).unwrap();
     }
     let c = contour::ContourBuilder::new(2, 2, true)
         .contours(&[0., 2., 0., 2.], &[1.])

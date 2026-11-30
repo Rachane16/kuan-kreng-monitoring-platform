@@ -51,29 +51,42 @@ def normalize_output(root):
     from pyproj import Transformer
     from shapely.geometry import shape,mapping,box,MultiPolygon
     from shapely.ops import transform,unary_union
+    from shapely import make_valid,set_precision
     plane='+proj=laea +lat_0=8 +lon_0=100 +R=6371008.8 +units=m +no_defs'
     forward=Transformer.from_crs(4326,plane,always_xy=True).transform
     inverse=Transformer.from_crs(plane,4326,always_xy=True).transform
-    for frame in m['frames']:
-        fc=load(root/frame['mass_loading_path']);bounds=frame['mass_loading_stats']['meteorological_bounds'];domain=box(*bounds)
+    def convert_frame(fc,frame,factor):
+        bounds=frame['mass_loading_stats']['meteorological_bounds'];domain=box(*bounds)
         covered=None;covered_ll=None;features=[];max_shift=0.;area_change=0.
         for feature in reversed(fc['features']):
             g=shape(feature['geometry'])
             if not g.is_valid:raise ValueError('Raw marching-squares topology invalid')
             g=transform(forward,g.intersection(domain))
             if g.is_empty:continue
-            tol=frame['mass_loading_stats']['grid_resolution_m']*.05
+            tol=frame['mass_loading_stats']['grid_resolution_m']*factor
             small=g.simplify(tol,preserve_topology=True)
             if covered is not None:small=small.difference(covered)
             if small.is_empty:continue
             shift=g.hausdorff_distance(small)
             change=g.symmetric_difference(small).area
-            if shift>tol*2+1e-6 or change>max(g.area*.05,tol*tol):raise ValueError('Material polygon simplification error')
+            if shift>max(tol*2,0.02) or change>max(g.area*.05,max(tol,.01)**2):raise ValueError('Material polygon simplification error')
             max_shift=max(max_shift,shift);area_change+=change
             if small.geom_type=='Polygon':small=MultiPolygon([small])
             if small.geom_type!='MultiPolygon' or not small.is_valid:raise ValueError('Simplified topology invalid')
             covered=small if covered is None else unary_union([covered,small])
             geographic=transform(inverse,small)
+            repair_area=0.
+            if not geographic.is_valid:
+                # Straight segments become very slightly curved under inverse
+                # projection. Densify only such rings before a bounded repair.
+                geographic=transform(inverse,small.segmentize(100.))
+                geographic=make_valid(geographic,method='structure',keep_collapsed=False)
+                if geographic.geom_type=='GeometryCollection':
+                    geographic=unary_union([g for g in geographic.geoms if g.geom_type in ('Polygon','MultiPolygon')])
+                back=transform(forward,geographic)
+                repair_area=back.symmetric_difference(small).area
+                if repair_area>max(1.,small.area*1e-5) or back.hausdorff_distance(small)>1.:raise ValueError('Material inverse-projection geometry repair')
+            geographic=set_precision(geographic,1e-8)
             # Nonlinear inverse projection can give independently segmented shared
             # edges tiny slivers. Enforce exclusive intervals in final CRS too.
             if covered_ll is not None:geographic=geographic.difference(covered_ll)
@@ -81,11 +94,27 @@ def normalize_output(root):
             if geographic.geom_type=='Polygon':geographic=MultiPolygon([geographic])
             if geographic.geom_type!='MultiPolygon' or not geographic.is_valid:raise ValueError('Final WGS84 topology invalid')
             covered_ll=geographic if covered_ll is None else unary_union([covered_ll,geographic])
-            features.append(dict(feature,geometry=mapping(geographic)))
-        fc['features']=list(reversed(features));fc['geometry_validation']=dict(method='GEOS topology-preserving simplification + exclusive bands + wind-domain clip',max_shift_m=max_shift,symmetric_difference_m2=area_change)
+            feature=dict(feature,geometry=mapping(geographic));feature['properties']=dict(feature['properties'],inverse_projection_topology_repair_m2=repair_area)
+            features.append(feature)
+        fc['features']=list(reversed(features));fc['geometry_validation']=dict(method='GEOS topology-preserving simplification + exclusive bands + wind-domain clip',max_shift_m=max_shift,symmetric_difference_m2=area_change,simplification_tolerance_m=frame['mass_loading_stats']['grid_resolution_m']*factor)
         if not features and fc['display_state']=='available':fc['display_state']='below_display_threshold'
         frame['display_state']=fc['display_state']
-        validate_polygon(fc,frame);atomic_json(root/frame['mass_loading_path'],fc)
+        validate_polygon(fc,frame)
+        return fc
+
+    from copy import deepcopy
+    from shapely.errors import GEOSException
+    for frame in m['frames']:
+        original=load(root/frame['mass_loading_path'])
+        last_error=None
+        for factor in (.05,.01,.001,0.):
+            try:
+                fc=convert_frame(deepcopy(original),frame,factor)
+                break
+            except (ValueError,GEOSException) as error:
+                last_error=error
+        else:raise ValueError('No topology-safe polygon simplification: '+str(last_error))
+        atomic_json(root/frame['mass_loading_path'],fc)
     atomic_json(root/'manifest.json',m)
 
 def validate_frame(root,m,f):

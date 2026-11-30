@@ -7,6 +7,8 @@ permissions:
   contents: read
 jobs:
   engine:
+    env:
+      KK_CONTOUR_TEST_FIXTURE: ${{ github.workspace }}/.private/contour-test-fixture.json
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]

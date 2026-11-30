@@ -1,10 +1,18 @@
-import sys,unittest,copy
+import sys,unittest,copy,os,json
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 import smoke_gaussian as G
 sys.path.pop(0)
 
 class GaussianGateTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get('KK_CONTOUR_TEST_FIXTURE'),'cross-language fixture is enabled by smoke-verify CI')
+    def test_actual_rust_marching_squares_all_16_cases_have_valid_geos_topology(self):
+        from shapely.geometry import shape
+        rows=json.loads(Path(os.environ['KK_CONTOUR_TEST_FIXTURE']).read_text(encoding='utf-8'))
+        self.assertEqual([r['case'] for r in rows],list(range(16)))
+        for row in rows:
+            for f in row['features']:
+                self.assertTrue(shape(f['geometry']).is_valid, row['case'])
     def feature(self):
         return dict(type='FeatureCollection',features=[dict(type='Feature',geometry=dict(type='Polygon',coordinates=[[[100,8],[100.1,8],[100,8.1],[100,8]]]),properties=dict(valid_time_utc='2026-09-08T12:00:00Z',forecast_hour=48,mass_loading_band=1,mass_loading_lower_kg_km2=.01,mass_loading_upper_kg_km2=.1,unit='kg/km2',quantity='vertically_integrated_pm25_mass_loading'))])
     def test_wrong_units_time_and_self_intersection_refused(self):
