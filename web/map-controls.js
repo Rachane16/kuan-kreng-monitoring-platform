@@ -42,7 +42,7 @@ function attach(map,{fitBounds,toast}){
      gl.once('style.load',ready);gl.on('error',fail);
      if(gl.isStyleLoaded())ready();
     });
-   }else next=L.tileLayer(base.url,{maxZoom:base.maxZoom||19,maxNativeZoom:base.maxZoom||19,attribution:base.credit}).addTo(map);
+   }else next=L.tileLayer(base.url,{maxZoom:19,maxNativeZoom:base.maxZoom||19,attribution:base.credit}).addTo(map);
    if(ticket!==job){if(map.hasLayer(next))map.removeLayer(next);return;}
    if(current)map.removeLayer(current);
    current=next;pending=null;selected=id;reflect();
