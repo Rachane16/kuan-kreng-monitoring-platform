@@ -1,7 +1,7 @@
 # รายงาน Platform V2 — 30 พฤศจิกายน 2569
 
 ## 1. Executive summary
-พัฒนาบน `codex/platform-v2` ของเว็บไซต์หลักและ MAIAC/CAMS upstream โดยคง main และ branch สำรอง `codex/baseline-20261130` ไว้ รุ่นทดลองเชื่อม CAMS จาก Open-Meteo และลม NOAA จริง ปรับหน้าตาทั้งภาพรวม การประมาณค่าฝุ่น และจุดความร้อน/การปล่อยฝุ่นแล้ว ยังไม่เผยแพร่ V2 แทน production
+พัฒนาบน `codex/platform-v2` ของเว็บไซต์หลักและ MAIAC/CAMS upstream พร้อม branch สำรอง `codex/baseline-20261130` รุ่นใหม่เชื่อม CAMS จาก Open-Meteo และลม NOAA จริง ปรับหน้าตาทั้งภาพรวม การประมาณค่าฝุ่น และจุดความร้อน/การปล่อยฝุ่นแล้ว ผู้ใช้อนุมัติและเผยแพร่ V2 บน production แล้วเมื่อ 30 พฤศจิกายน 2569
 
 ## 2. Existing architecture
 เว็บไซต์ Leaflet อ่าน processed snapshots จาก GitHub Pages; MapLibre ใช้สำหรับแผนที่ฐาน Upstream MAIAC/CAMS ใช้โมเดล Extra Trees เดิมที่เข้ารหัส แหล่งไฟแยก acquisition/การคำนวณ อีก repository; AirThai มีข้อมูลรายนาทีและค่าเฉลี่ยชั่วโมงที่ครบแล้ว รายละเอียด audit อยู่ใน [platform-v2-audit.md](platform-v2-audit.md)
@@ -46,7 +46,7 @@ API availability และ GitHub schedule อาจมี latency ไม่ร�
 
 ## 13. GitHub Actions configuration
 เตรียม production workflow ให้ตรวจ CAMS/GFS ทุก 30 นาที และ MAIAC Standard/NRT ทุกชั่วโมง พร้อม cache Granule เดิมไม่ประมวลผลซ้ำเมื่อชื่อ input ไม่เปลี่ยน NRT ที่ provisional จะตรวจซ้ำและยอมให้ Standard มาแทน เก็บ raw NASA ช่วง 4 วันและ GFS 2 วันเพื่อลดขนาด cache; ประวัติที่เผยแพร่ไม่ถูกลบโดย cache cleanup
-Main platform คง sync ทุก 30 นาที พร้อม pin source commit/ตรวจ Git blob hash และตรวจทั้ง batch ก่อนสลับข้อมูล Workflow production จำกัด main; branch validation ไม่มี Pages deploy และ artifact อยู่ 7 วัน ตารางใหม่จะเริ่มหลัง merge เท่านั้น
+Main platform คง sync ทุก 30 นาที พร้อม pin source commit/ตรวจ Git blob hash และตรวจทั้ง batch ก่อนสลับข้อมูล Workflow production จำกัด main; branch validation ไม่มี Pages deploy และ artifact อยู่ 7 วัน ตารางใหม่อยู่บน main แล้ว หลังผู้ใช้อนุมัติการเผยแพร่
 
 ## 14. Actual test results
 - Main platform: Python 22 tests ผ่าน; JavaScript 42 tests ผ่าน รวม exact-time/missing, Direct ไม่ fallback, wind U/V/direction/interpolation/orientation, native snapshot, hotspot cap และ stale timestamps
@@ -76,15 +76,15 @@ GitHub: ใช้ public repositories และ standard Linux runners ซึ่
 
 ## 17. Remaining issues and limitations
 Implemented and verified: CAMS ingestion/ET/Direct/AOD, NOAA 73 ชั่วโมง, schema validation, regression tests และ browser UI ตามรายการด้านบน
-Implemented but not yet verified in production: ตาราง polling ใหม่, current-day NRT acquisition ใน workflow ใหม่, cache retention หลังหลายวัน และการอัปเดต snapshot ต่อเนื่องหลัง merge
-Pending: อนุมัติ production migration ตามข้อ 24 ของเอกสารที่แนบ แล้ว merge upstream ก่อน platform และตรวจรอบ refresh/deployment แรก
+Verified in production: merge upstream ก่อน platform, CAMS/GFS refresh และ deploy รอบแรกสำเร็จ, รอบเต็ม MAIAC/CAMS/GFS สำเร็จ, ใช้ cache เดิมและมี scheduled platform sync สำเร็จหลัง merge
+ข้อจำกัดที่ต้องสังเกตในการใช้งานระยะยาว: cache retention หลังหลายวันและเวลาเริ่มของ GitHub schedule ไม่มี SLA; ไม่ใช่งานที่ต้องรออนุมัติ migration อีกต่อไป
 ไม่มีการประเมินความแม่นยำ AOD550→ET ใหม่, ไม่ใช่ AQI จากสถานี, ไม่ใช่ smoke dispersion หาก provider ไม่มีข้อมูล ระบบไม่สร้างค่าทดแทน
 ข้อมูล ADS เดิมยังอยู่ ส่วนประวัติ Open-Meteo Direct/AOD ค่อยสะสมวันครบ 24 ชั่วโมง ไม่ได้อ้างว่า backfill Direct ย้อนหลัง 92 วันครบแล้ว
 
 ## 18. Commits and deployment status
 Baseline platform `d8ecb15fef28e518ac1654a56686b3128e7f93ea`, upstream `919e75b6dcfd732ef46bf58ee26d709c8968d136`
 Platform implementation `f0a738f`, รวมข้อมูล main ล่าสุดใน `a02fa96b33733a8d8264813438df1838e0a8e789`, แก้ playback ใน `590c560`; upstream model/API validation code `edc565c` และ snapshot provenance `5626d7b`
-Draft PR: [เว็บไซต์หลัก #1](https://github.com/Rachane16/kuan-kreng-monitoring-platform/pull/1), [upstream #1](https://github.com/Rachane16/kuan-kreng-maiac-pm25/pull/1)
+Merged PR: [เว็บไซต์หลัก #1](https://github.com/Rachane16/kuan-kreng-monitoring-platform/pull/1), [upstream #1](https://github.com/Rachane16/kuan-kreng-maiac-pm25/pull/1)
 การเปลี่ยนอยู่บน `codex/platform-v2`; ตรวจ SHA ล่าสุดและ CI ได้จาก PR รุ่นทดลอง Production main ยังทำงานต่อโดยไม่ถูกแทน V2
 
 ## 19. Rollback
@@ -102,3 +102,20 @@ Draft PR: [เว็บไซต์หลัก #1](https://github.com/Rachane16
 ลบคำโปรยใต้ชื่อหน้าทั้งสามโหมด แสดงนาฬิกาปัจจุบันประเทศไทยแทนเวลาซิงก์ด้านบน โดยย้ายเวลาซิงก์จริงไปสถานะข้อมูล เพิ่มปุ่ม light/dark ที่บันทึกเฉพาะความชอบในเครื่อง ปรับสีแผนที่ฐานที่สว่างในโหมดมืดโดยไม่เปลี่ยนชุดข้อมูลหรือแผนที่ที่เลือก
 
 ออกแบบแผงชั้นข้อมูลและไฟ/เชื้อเพลิงใหม่ด้วยไอคอน แถวเลือกที่ชัดเจน และจำนวนชั้นข้อมูลที่เปิด ทดสอบบน desktop 1440×1000 และ mobile 390×844 แล้ว
+
+## 22. Production publication — completed 30 November 2026
+ผู้ใช้อนุมัติให้เผยแพร่ผ่านเว็บไซต์แล้ว รวม upstream PR #1 ที่ `da31df807d472c27390a20b3e76908de429338ab` ก่อน platform PR #1 ที่ `e926cd9f7d872b904d02cd258ef2fb671c3fe89b` โดยคง branch สำรองและ ZIP เดิมไว้
+
+- เว็บไซต์จริง: https://rachane16.github.io/kuan-kreng-monitoring-platform/
+- [First upstream CAMS/GFS production refresh](https://github.com/Rachane16/kuan-kreng-maiac-pm25/actions/runs/46400990255): สำเร็จ
+- [Full MAIAC/CAMS/GFS production refresh](https://github.com/Rachane16/kuan-kreng-maiac-pm25/actions/runs/46424835043): สำเร็จ รวม cache และ native GRIB 73 frames
+- MAIAC รอบเต็มตรวจ 28–30 พ.ย.; สองวันแรกไม่มีเซลล์ผ่านเกณฑ์ และวันที่ 30 ยังไม่มีไฟล์ NASA ที่ตรงเงื่อนไข จึงคงสถานะไม่มีข้อมูลจริง
+- [Initial platform publication](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46401117058), [subsequent scheduled sync](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46413364627) และ [final fresh-data publication](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46425352996): สำเร็จ
+- รอบ 46425047303 เคยติด eventual consistency ของ Pages artifact metadata เพิ่มเวลารอ 15 วินาทีก่อน deploy ใน workflow platform และสถานี (commit `47b6fca`) แล้วรอบถัดมาผ่าน ไม่ได้เปลี่ยนโค้ดหน้าเว็บหรือผลคำนวณ
+- ตรวจ HTTP 200 และ bytes ของ HTML, app.js, CSS, preference script และโลโก้บน Pages ตรงกับ Git blobs; snapshot CAMS/GFS บนเว็บไซต์ผ่าน schema validation
+- Browser production: ทั้งสามโหมด, โหมดมืด, นาฬิกาไทย, desktop และ mobile 390×844; ไม่พบ console error และไม่ล้นแนวนอน
+- ทดสอบปุ่ม +72 ชม. บนเว็บไซต์จริง: 3 ธ.ค. 2569 20:00 น. CAMS และลมมีข้อมูลตรงเวลาที่เลือก; แสดง PM₂.₅ เฉลี่ย 14.04 µg/m³ โดยไม่สร้างข้อมูลไฟอนาคต
+- [Station publication after metadata fix](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46425353249): สำเร็จเช่นกัน
+- [Production desktop](previews/production-desktop.jpg), [production mobile](previews/production-mobile.jpg)
+
+สำเนาฉบับเดิมยังอยู่บน `codex/baseline-20261130` ทั้งสอง repository และ ZIP ที่ตรวจ SHA256 แล้ว ดูขั้นตอนกู้คืนใน [platform-v2-rollback.md](platform-v2-rollback.md)

@@ -1,7 +1,7 @@
 # ฉบับเดิมก่อนพัฒนา Platform V2 — 30 พฤศจิกายน 2569
 
-Production ยังอยู่ที่ main; งานใหม่แยกใน `codex/platform-v2` ทั้งสอง repository
-ไม่ merge หรือ deploy V2 จนกว่าจะตรวจผลและได้รับอนุมัติสำหรับการเปลี่ยน production
+ผู้ใช้อนุมัติเผยแพร่ V2 แล้วเมื่อ 30 พฤศจิกายน 2569 และ V2 อยู่บน main ของทั้งสอง repository
+branch `codex/platform-v2` เก็บประวัติการพัฒนา ส่วน `codex/baseline-20261130` และ ZIP เก็บฉบับเดิมก่อน migration
 
 | Repository | Baseline commit | Branch สำรอง | ZIP |
 | --- | --- | --- | --- |
@@ -10,7 +10,7 @@ Production ยังอยู่ที่ main; งานใหม่แยก�
 
 ZIP เก็บ source และข้อมูลที่ติดตามด้วย Git ณ baseline รวมฟอนต์และโมเดลที่เข้ารหัส
 ไม่รวม secret, โมเดลที่ถอดรหัส, cache และไฟล์ untracked; จึงต้องคง GitHub Secrets เดิมไว้
-งานใหม่และฉบับเดิมไม่แชร์การเขียนข้อมูลผ่าน production workflow จนกว่าจะ merge
+production workflow เขียนข้อมูลบน main; branch baseline และ ZIP ไม่ถูกเขียนทับโดย workflow
 
 สำรอง branch บน GitHub สำเร็จแล้ว:
 
@@ -40,7 +40,7 @@ git -C 'D:\LAB Emission\kuan-kreng-monitoring-platform' switch -c codex/restore-
 git -C 'D:\LAB Emission\maiac-upstream' switch -c codex/restore-original codex/baseline-20261130
 ```
 
-คำสั่งนี้ยังไม่เปลี่ยนเว็บไซต์ที่เผยแพร่ หาก V2 ถูก deploy ในอนาคต ให้หยุด workflow เขียนข้อมูล V2 ชั่วคราว
+คำสั่งนี้ยังไม่เปลี่ยนเว็บไซต์ที่เผยแพร่ เมื่อต้องย้อนกลับจาก V2 ที่ deploy แล้ว ให้หยุด workflow เขียนข้อมูล V2 ชั่วคราว
 ตรวจ commit ที่ merge แล้วใช้ revert เฉพาะ commit ของ V2 ผ่าน PR ตรวจ regression และเผยแพร่ใหม่
 อย่า reset main กลับ baseline เพราะจะลบประวัติและอาจทำให้ข้อมูลที่อัปเดตภายหลังหายไป
 ในกรณีต้องคืน snapshot เดิม ให้คืนทั้ง upstream และ platform ที่เข้าคู่กัน ไม่ผสม schema ต่างรุ่น
