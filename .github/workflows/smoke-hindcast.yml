@@ -1,0 +1,91 @@
+name: Reconstruct historical fire smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/smoke-history]
+    paths: ['scripts/smoke_hindcast.py', '.github/workflows/smoke-hindcast.yml']
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+jobs:
+  reconstruct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        episode: [august-13-16, august-15-18, august-27-30, august31-september3, september-6-9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wildfire_smoke_engine
+      - run: python -m pip install eccodes==2.50.1 numpy==1.26.4 requests==2.32.5 shapely==2.1.2 pyproj==3.7.2
+      - run: cargo build --release --locked --manifest-path wildfire_smoke_engine/Cargo.toml
+      - name: Reconstruct actual historical episode (isolated state)
+        run: python scripts/smoke_hindcast.py --case ${{ matrix.episode }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-history-${{ matrix.episode }}
+          path: web/data/smoke/history/
+          retention-days: 14
+  publish:
+    needs: reconstruct
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: kuan-kreng-platform-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: smoke-history-*
+          path: .private/history-download
+          merge-multiple: true
+      - name: Validate staged historical cases before publication
+        run: |
+          python - <<'PY'
+          import sys, pathlib, shutil
+          sys.path.insert(0, 'scripts')
+          from smoke_hindcast import EPISODES, catalog
+          from smoke_pipeline import validate_output
+          stage=pathlib.Path('.private/history-download')
+          for case in EPISODES:
+              source=stage/case
+              manifest=validate_output(source)
+              assert manifest['historical'] and manifest['case_id']==case and not manifest['mock']
+              shutil.copytree(source,pathlib.Path('web/data/smoke/history')/case,dirs_exist_ok=True)
+          assert len(catalog(pathlib.Path('web/data')))==len(EPISODES)
+          PY
+      - name: Publish historical catalog without touching the live ledger
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add web/data/smoke/history/ web/data/smoke/catalog.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'Publish verified historical fire smoke reconstructions'
+            git push origin HEAD:${{ github.ref_name }}
+          fi
+      - uses: actions/configure-pages@v5
+        if: github.ref_name == 'main'
+      - uses: actions/upload-pages-artifact@v4
+        if: github.ref_name == 'main'
+        with:
+          path: web
+      - name: Allow Pages artifact registration
+        if: github.ref_name == 'main'
+        run: sleep 20
+      - uses: actions/deploy-pages@v4
+        if: github.ref_name == 'main'
