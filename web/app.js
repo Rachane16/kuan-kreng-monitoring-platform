@@ -17,7 +17,7 @@ let map,referenceLayer,camsLayer,fireLayer,hotspotLayer,fuelLayer,surfaceLayer,p
 let dates=[],gridById,crossByAir,crossByFire,fireCells=new Map(),dayCache=new Map(),surfaceCache=new Map();
 let dayJob=0,surfaceJob=0,fuelJob=0,fuelDataPromise=null,toastTimer=null,calendarMonth=null;
 const fuelImageCache=new Map();
-let smokeController=null,smokeSavedLayers=null;
+let smokeController=null,smokeSavedLayers=null,smokeTime=query.get('smoke_at');
 let aodLegendDismissed=false;let windChoice='auto',windTimeWasChosen=false,windField=null;
 let mapPoint=null,stationMap=null,windLayer=null,timelineTimes=ForecastData.timeline(),playTimer=null;
 const airLabel=()=>airSelection?.source==='maiac'?'MAIAC · Extra Trees':ForecastData.products[state.camsProduct];
@@ -263,7 +263,7 @@ function renderFuels(){
     return `<tr class="${excluded?'excluded':''}"><td><i class="fuel-bullet" style="background:${label[1]}"></i>${safe(label[0])}</td><td>${fmt(fuel?.area_ha,2)}</td><td>${excluded?'ไม่รวม':fmt(fuel?.emission_kg,2)}</td><td><span class="fuel-track"><i style="width:${width}%;background:${label[1]}"></i></span></td></tr>`;
   }).join('');
 }
-function writeUrl(){const url=new URL(location.href);url.hash=state.view;for(const [name,value]of Object.entries({date:state.date,source:state.airChoice,pollutant:state.pollutant,display:state.airView,period:state.period,satellite:state.fireSources.join('|'),peat:state.peat?'1':'0',fuels:state.fuelTypes.join('|'),air_chart:chartSource(),fire_metric:state.fireMetric,dataset:state.camsProduct,wind:$('show-wind').checked?'1':'0',wind_source:windChoice,...(stationMap?.query()||{})}))url.searchParams.set(name,value);if(airSelection.selectedTime)url.searchParams.set('at',airSelection.selectedTime);else url.searchParams.delete('at');window.history.replaceState(null,'',url);}
+function writeUrl(){const url=new URL(location.href);url.hash=state.view;for(const [name,value]of Object.entries({date:state.date,source:state.airChoice,pollutant:state.pollutant,display:state.airView,period:state.period,satellite:state.fireSources.join('|'),peat:state.peat?'1':'0',fuels:state.fuelTypes.join('|'),air_chart:chartSource(),fire_metric:state.fireMetric,dataset:state.camsProduct,wind:$('show-wind').checked?'1':'0',wind_source:windChoice,...(stationMap?.query()||{})}))url.searchParams.set(name,value);if(airSelection.selectedTime)url.searchParams.set('at',airSelection.selectedTime);else url.searchParams.delete('at');if(smokeTime)url.searchParams.set('smoke_at',smokeTime);window.history.replaceState(null,'',url);}
 function refresh(charts=false){
   if(!data)return;
   data.air=ForecastData.adapt(data.legacyAir,data.camsV2,state.camsProduct);
@@ -300,7 +300,7 @@ function setView(view,initial=false){
   $('workspace').hidden=false;$('date-toolbar').hidden=false;$('air-controls').hidden=view==='fire';
   if(!initial&&previous!=='smoke'&&view!=='smoke'){stationMap?.deactivate();$('show-air').checked=view!=='fire';$('show-fire').checked=view!=='air';$('show-hotspots').checked=view!=='air';}
   if(view==='smoke'){$('show-air').checked=false;$('show-fire').checked=false;$('show-wind').checked=true;stationMap?.deactivate();stopPlayback();}
-  smokeController?.setView(view,state.validTime);
+  smokeController?.setView(view,smokeTime||state.validTime);
   $('map-title').textContent={smoke:'พยากรณ์ควันไฟป่า',overview:'แผนที่สถานการณ์',air:'ค่าประมาณฝุ่นในอากาศ',fire:'จุดความร้อนและการปล่อยฝุ่น',about:'แผนที่สถานการณ์'}[view];
   if(data){refresh(true);requestAnimationFrame(()=>map.invalidateSize());}
 }
@@ -352,8 +352,8 @@ async function init(){
     setView(state.view,true);if(state.view==='air'){$('show-fire').checked=false;$('show-hotspots').checked=false;}if(state.view==='fire')$('show-air').checked=false;
     stationMap=KKStationMap.create({map,grid:data.airGrid,boundary:data.boundary,bounds:referenceLayer.getBounds(),projection,readJson,insideGeometry:withinGeometry,dateText,timeText,format:fmt,onChange:event=>{if(event?.popupOnly){renderMapAirValue();return;}if(event?.stationActivated){state.pollutant='pm25';$('show-air').checked=true;mapPoint=null;}refresh(!!event?.stationActivated);}});
     await stationMap.init();
-    smokeController=KKSmoke.create({map,readJson,onTime:time=>{state.validTime=time;state.followNow=false;refresh();},onWind:on=>{$('show-wind').checked=on;renderV2Controls();writeUrl();},onHotspots:on=>{$('show-hotspots').checked=on;drawMap();},onNavigate:view=>{location.hash=view;setView(view);}});
-    await smokeController.init();smokeController.setView(state.view,state.validTime);await loadDay();
+    smokeController=KKSmoke.create({map,readJson,onTime:time=>{smokeTime=time;refresh();},onWind:on=>{$('show-wind').checked=on;renderV2Controls();writeUrl();},onHotspots:on=>{$('show-hotspots').checked=on;drawMap();},onNavigate:view=>{location.hash=view;setView(view);}});
+    await smokeController.init();smokeController.setView(state.view,smokeTime||state.validTime);await loadDay();
     document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.view;setView(b.dataset.view);}));
     window.addEventListener('hashchange',()=>{const view=location.hash.slice(1);if(view==='about'){openAbout();writeUrl();return;}if(VIEWS[view]&&view!==state.view)setView(view);});
     $('date-input').addEventListener('change',()=>{stopPlayback();chooseDate($('date-input').value);});$('prev-day').addEventListener('click',()=>chooseDate(shift(state.date,-1)));$('next-day').addEventListener('click',()=>chooseDate(shift(state.date,1)));$('today-button').addEventListener('click',()=>chooseDate(D.thaiDay()));
