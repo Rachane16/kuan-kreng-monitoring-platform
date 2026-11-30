@@ -16,6 +16,7 @@ permissions:
   id-token: write
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -47,9 +48,12 @@ jobs:
       - name: Check spatial matching and data selection
         run: |
           python -m unittest discover -s tests -p 'test_*.py' -v
-          node --test tests/model.test.cjs tests/charts.test.cjs tests/stations.test.cjs tests/station-live.test.cjs
+          node --test tests/*.test.cjs
           node --check web/app.js
           node --check web/map-controls.js
+          node --check web/wind.js
+          node --check web/ui-preferences.js
+          node --check web/forecast-model.js
           node --check web/station-map.js
           node --check web/station-live.js
       - name: Preserve platform snapshots

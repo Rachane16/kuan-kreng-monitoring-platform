@@ -221,8 +221,106 @@ def validate_air(root):
             raise ValueError('CAMS forecast valid time/reference/lead differs')
     updates.append(payload['generated_at_utc']);iso_time(updates[-1])
     coverages['forecast'] = {'start_time': hours[0]['valid_time'], 'end_time': hours[-1]['valid_time'], 'base_time': payload['forecast_base_time'], 'hours': len(hours)}
+    if (root/'cams_v2.json').exists():
+        extra = validate_cams_v2(read_json(root/'cams_v2.json'))
+        coverages['cams_v2'] = extra
+        updates.append(extra['retrieved_at_utc'])
+    if (root/'wind_gfs.json').exists():
+        coverages['wind'] = validate_wind_v2(read_json(root/'wind_gfs.json'))
+        updates.append(coverages['wind']['retrieved_at_utc'])
     return {'upstream_updated_at_utc': max(updates, key=iso_time), 'coverage': coverages,
             'grid_count': len(ids), 'cams_grid_count': len(cams_ids)}
+
+
+def validate_cams_v2(payload):
+    if payload.get('schema_version') != 2 or payload.get('provider') != 'Open-Meteo' or payload.get('native_resolution_degrees') != .4 or payload.get('aod_wavelength_nm') != 550 or payload.get('model_run_time') is not None:
+        raise ValueError('Invalid Open-Meteo provenance or native resolution')
+    start, end = iso_time(payload.get('window_start_utc')), iso_time(payload.get('window_end_utc'))
+    retrieved = iso_time(payload.get('retrieved_at_utc'))
+    if start > retrieved-timedelta(hours=23) or end < retrieved.replace(minute=0, second=0, microsecond=0)+timedelta(hours=72):
+        raise ValueError('Incomplete rolling 24h past/72h forecast')
+    features = payload.get('grid', {}).get('features', [])
+    feature_collection(payload.get('grid'), allow_empty=False)
+    ids = grid_ids(payload['grid'], expected_count=None)
+    if not 1 <= len(ids) <= 30 or payload.get('grid_count') != len(ids):
+        raise ValueError('Invalid native CAMS cell count')
+    weights = {f['properties']['grid_id']: f['properties'].get('overlap_m2') for f in features}
+    if not all(is_number(v) and v > 0 for v in weights.values()):
+        raise ValueError('Missing native area weights')
+    coordinates = payload.get('native_coordinate_mapping')
+    if coordinates is not None:
+        if len(coordinates) != len(ids) or {p.get('grid_id') for p in coordinates} != ids:
+            raise ValueError('Native coordinate mapping differs from grid')
+        returned = set()
+        for point in coordinates:
+            values = [point.get(k) for k in ('requested_latitude', 'requested_longitude', 'returned_latitude', 'returned_longitude')]
+            if not all(is_number(v) for v in values) or abs(values[0]-values[2]) > .002 or abs(values[1]-values[3]) > .002:
+                raise ValueError('API response moved to a different native cell')
+            pair = (round(values[2], 3), round(values[3], 3))
+            if pair in returned:
+                raise ValueError('Duplicate returned native coordinates')
+            returned.add(pair)
+    if payload.get('model_artifact_sha256') is not None and not re.fullmatch(r'[0-9a-f]{64}', payload['model_artifact_sha256']):
+        raise ValueError('Invalid original-model fingerprint')
+    expected = int((end-start).total_seconds()/3600)+1
+    for name in ('cams_et_pm25', 'cams_direct_pm25', 'cams_aod550'):
+        dataset = payload.get('datasets', {}).get(name, {})
+        if dataset.get('dataset_id') != name or dataset.get('unit') != ('1' if name == 'cams_aod550' else 'µg/m³'):
+            raise ValueError('Missing/mislabeled CAMS dataset')
+        hours = dataset.get('hours', [])
+        if len(hours) != expected:
+            raise ValueError('CAMS hourly coverage differs from metadata')
+        for index, row in enumerate(hours):
+            if iso_time(row.get('valid_time')) != start+timedelta(hours=index):
+                raise ValueError('CAMS hours are not consecutive')
+        seen_days = set()
+        for row in dataset.get('days', []):
+            day = iso_day(row.get('date'))
+            if day in seen_days or row.get('available_hours') != 24:
+                raise ValueError('Duplicate/incomplete CAMS daily aggregation')
+            seen_days.add(day)
+        for row in hours+dataset.get('days', []):
+            cells = row.get('cells', [])
+            seen = set()
+            for c in cells:
+                if not isinstance(c, list) or len(c) < 3 or c[0] not in ids or c[0] in seen or not is_number(c[2]) or c[2] < 0:
+                    raise ValueError('Invalid V2 cell')
+                if c[1] is not None and (not is_number(c[1]) or not 0 <= c[1] <= 10) or name != 'cams_direct_pm25' and c[1] is None:
+                    raise ValueError('Invalid V2 AOD')
+                seen.add(c[0])
+            if row.get('available_cells') != len(cells) or row.get('status') != ('Available' if cells else 'NoData'):
+                raise ValueError('V2 cells/status disagree')
+            mean = sum(c[2]*weights[c[0]] for c in cells)/sum(weights[c[0]] for c in cells) if cells else None
+            if mean is None and row.get('mean_value') is not None or mean is not None and (not is_number(row.get('mean_value')) or abs(row['mean_value']-mean) > 1e-5):
+                raise ValueError('V2 area-weighted mean differs')
+    return {'start_time': start.isoformat(), 'end_time': end.isoformat(), 'hours': expected, 'retrieved_at_utc': retrieved.isoformat()}
+
+
+def validate_wind_v2(payload):
+    if payload.get('schema_version') != 2 or payload.get('dataset_id') != 'noaa_gfs_10m_wind' or payload.get('native_resolution_degrees') != .25 or payload.get('height_m') != 10 or payload.get('unit') != 'm/s':
+        raise ValueError('Invalid GFS source/resolution/units')
+    if payload.get('row_order') != 'south_to_north' or payload.get('column_order') != 'west_to_east' or payload.get('flattening') != 'row_major':
+        raise ValueError('Invalid wind orientation')
+    axes = [payload.get('latitudes', []), payload.get('longitudes', [])]
+    for axis in axes:
+        if len(axis) < 2 or any(not is_number(v) or i and abs(v-axis[i-1]-.25) > 1e-6 for i, v in enumerate(axis)):
+            raise ValueError('Invalid GFS native axes')
+    base, start, end = [iso_time(payload.get(k)) for k in ('model_run_time', 'window_start_utc', 'window_end_utc')]
+    if base.hour not in (0, 6, 12, 18) or base.minute or base.second or end-start != timedelta(hours=72):
+        raise ValueError('Invalid GFS run/forecast window')
+    frames = payload.get('frames', [])
+    if len(frames) != 73:
+        raise ValueError('GFS requires 73 hourly frames')
+    for index, frame in enumerate(frames):
+        valid = iso_time(frame.get('valid_time'))
+        if iso_time(frame.get('model_run_time')) != base or not isinstance(frame.get('forecast_hour'), int) or valid != base+timedelta(hours=frame['forecast_hour']) or valid != start+timedelta(hours=index):
+            raise ValueError('Mixed GFS runs or inconsistent valid time')
+        for component in ('u', 'v'):
+            values = frame.get(component, [])
+            if len(values) != len(axes[0])*len(axes[1]) or not all(v is None or is_number(v) and abs(v) < 150 for v in values):
+                raise ValueError('Invalid GFS vector dimensions/values')
+    retrieved = iso_time(payload.get('retrieved_at_utc'))
+    return {'start_time': start.isoformat(), 'end_time': end.isoformat(), 'model_run_time': base.isoformat(), 'retrieved_at_utc': retrieved.isoformat(), 'hours': 73}
 
 
 def nonnegative(row, keys):
@@ -296,7 +394,7 @@ def selected_paths(source, tree):
         if item.get('type') != 'blob' or not item.get('path', '').startswith(prefix):
             continue
         relative = item['path'][len(prefix):]
-        curated = relative in config['required']
+        curated = relative in config['required'] or source == 'air' and relative in ('cams_v2.json', 'wind_gfs.json')
         if source == 'fire':
             curated = curated or relative == 'import_status.json' or bool(re.fullmatch(r'daily/\d{4}-\d{2}-\d{2}\.json', relative))
         if not curated:
@@ -336,7 +434,10 @@ def fetch_bytes(url, token=None):
 
 def remote_inventory(source, token):
     repository = SOURCES[source]['repository']
-    commit = json.loads(fetch_bytes(f'https://api.github.com/repos/{repository}/commits/main', token))
+    ref = os.getenv('AIR_SOURCE_REF', 'main') if source == 'air' else 'main'
+    if not re.fullmatch(r'[A-Za-z0-9._/-]+', ref):
+        raise ValueError('Invalid upstream source ref')
+    commit = json.loads(fetch_bytes(f'https://api.github.com/repos/{repository}/commits/{ref}', token))
     sha = commit['sha']
     tree_sha = commit['commit']['tree']['sha']
     tree = json.loads(fetch_bytes(f'https://api.github.com/repos/{repository}/git/trees/{tree_sha}?recursive=1', token))
@@ -387,7 +488,7 @@ def stage_source(source, output, previous, token=None, local_root=None):
         with ThreadPoolExecutor(max_workers=8) as pool:
             list(pool.map(prepare, files.items()))
         details = validate_air(stage) if source == 'air' else validate_fire(stage)
-        record = {'repository': config['repository'], 'ref': 'main', 'commit_sha': sha,
+        record = {'repository': config['repository'], 'ref': os.getenv('AIR_SOURCE_REF', 'main') if source == 'air' else 'main', 'commit_sha': sha,
                   'state': 'ok', 'mode': 'offline' if local_root else 'github',
                   'last_attempt_utc': utc_now(), 'synced_at_utc': utc_now(),
                   'files': files, 'file_count': len(files), **details}

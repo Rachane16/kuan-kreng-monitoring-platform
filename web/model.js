@@ -33,8 +33,8 @@
     const mode=selected==='maiac'?'daily':period==='auto'?(date>=D.thaiDay(now)?'hourly':'daily'):period;
     const availableHours=(data.forecast?.hours||[]).filter(hour=>hour.valid_time&&D.thaiDay(hour.valid_time)===date&&hour.status==='Available'&&cells(hour).length).sort((a,b)=>Date.parse(a.valid_time)-Date.parse(b.valid_time));
     if(mode==='hourly'){
-      const hour=availableHours.find(h=>h.valid_time===validTime)||D.nearest(availableHours,now);
-      return {source:selected,period:mode,day:hour?{...hour,date}:blank(date),availableHours,selectedTime:hour?.valid_time||null};
+      const hour=validTime?availableHours.find(h=>Date.parse(h.valid_time)===Date.parse(validTime)):D.nearest(availableHours,now);
+      return {source:selected,period:mode,day:hour?{...hour,date}:blank(date),availableHours,selectedTime:hour?.valid_time||validTime||null};
     }
     return {source:selected,period:mode,day:(selected==='maiac'?maiac:findDay(data.cams,date))||blank(date),availableHours,selectedTime:null};
   }
