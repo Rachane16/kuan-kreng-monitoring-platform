@@ -16,3 +16,11 @@ test('concentration bands reject arbitrary point values and nonfinite geometry',
 test('partial, unavailable and stale remain distinct; opacity clamps',()=>{
  assert.equal(S.freshness(null),'unavailable');assert.equal(S.freshness(manifest(),Date.parse(frame.valid_time_utc)+3600000),'partial');assert.equal(S.freshness(manifest(),Date.parse(frame.valid_time_utc)+4*3600000),'stale');assert.equal(S.opacity(0),0);assert.equal(S.opacity(75),.75);assert.equal(S.opacity(100),1);
 });
+test('historical reconstruction is not marked stale merely for an old valid date',()=>{
+ const m=manifest();m.historical=true;m.reference_time_utc='2026-09-09T12:00:00Z';m.status='experimental';
+ assert.equal(S.freshness(m,Date.parse('2026-11-30T15:00:00Z')),'historical');m.status='partial';assert.equal(S.freshness(m),'historical_partial');
+});
+test('historical catalog accepts only isolated manifests and actual fire dates',()=>{
+ const c={schema_version:1,cases:[{id:'september-6-9',manifest_path:'history/september-6-9/manifest.json',preferred_time_utc:'2026-09-09T12:00:00Z',fire_dates:[{date:'2026-09-09',valid_time_utc:'2026-09-09T12:00:00Z',observations:8}]}]};
+ assert.equal(S.caseCatalog(c).length,1);c.cases[0].manifest_path='../manifest.json';assert.throws(()=>S.caseCatalog(c));assert.deepEqual(S.caseCatalog(null),[]);
+});

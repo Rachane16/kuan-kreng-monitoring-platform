@@ -1,9 +1,6 @@
 name: Reconstruct historical fire smoke
 on:
   workflow_dispatch:
-  push:
-    branches: [codex/smoke-history]
-    paths: ['scripts/smoke_hindcast.py', '.github/workflows/smoke-hindcast.yml']
 permissions:
   contents: write
   pages: write
@@ -33,7 +30,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: smoke-history-${{ matrix.episode }}
-          path: web/data/smoke/history/
+          path: web/data/smoke/history/${{ matrix.episode }}/
           retention-days: 14
   publish:
     needs: reconstruct
@@ -53,7 +50,7 @@ jobs:
         with:
           pattern: smoke-history-*
           path: .private/history-download
-          merge-multiple: true
+          merge-multiple: false
       - name: Validate staged historical cases before publication
         run: |
           python - <<'PY'
@@ -63,7 +60,7 @@ jobs:
           from smoke_pipeline import validate_output
           stage=pathlib.Path('.private/history-download')
           for case in EPISODES:
-              source=stage/case
+              source=stage/('smoke-history-'+case)
               manifest=validate_output(source)
               assert manifest['historical'] and manifest['case_id']==case and not manifest['mock']
               shutil.copytree(source,pathlib.Path('web/data/smoke/history')/case,dirs_exist_ok=True)
