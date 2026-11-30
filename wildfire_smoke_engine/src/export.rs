@@ -26,7 +26,7 @@ pub fn save(path: &Path, state: &State) -> Result<()> {
     fs::write(path.with_extension("pending"), &bytes)?;
     write(
         &path.with_extension("json"),
-        &json!({"schema_version":1,"sha256":hash(&bytes),"config":crate::CONFIG,"time":state.time,"mock":state.mock}),
+        &json!({"schema_version":2,"sha256":hash(&bytes),"config":crate::CONFIG,"time":state.time,"mock":state.mock}),
     )?;
     if path.exists() {
         fs::remove_file(path)?;
@@ -38,7 +38,32 @@ pub fn restore(path: &Path) -> Result<State> {
     let bytes = fs::read(path)?;
     let meta: Value = serde_json::from_slice(&fs::read(path.with_extension("json"))?)?;
     ensure!(meta["sha256"] == hash(&bytes), "checkpoint checksum");
-    let s: State = bincode::deserialize(&bytes)?;
+    let s: State = if meta["schema_version"] == 2 {
+        bincode::deserialize(&bytes)?
+    } else {
+        #[derive(serde::Deserialize)]
+        struct Legacy {
+            schema_version: u32,
+            config: String,
+            mock: bool,
+            origin: i64,
+            time: i64,
+            ledger: std::collections::BTreeMap<String, crate::state::Ledger>,
+            puffs: Vec<crate::state::Puff>,
+            exported_kg: f64,
+        }
+        let old: Legacy = bincode::deserialize(&bytes)?;
+        ensure!(
+            old.schema_version == 1
+                && old.config.starts_with("surface-rk2-v1;")
+                && old.origin <= old.time
+                && old.ledger.is_empty()
+                && old.puffs.is_empty()
+                && old.exported_kg == 0.,
+            "nonempty legacy checkpoint requires explicit migration/replay"
+        );
+        State::new(old.time, old.mock)
+    };
     s.verify()?;
     Ok(s)
 }
@@ -76,17 +101,16 @@ pub fn publish(
         write(&root.join("forecast").join(&name), &empty)?;
         frames.push(json!({"valid_time_utc":valid,"forecast_hour":i,"concentration_path":format!("runs/{run}/forecast/{name}"),"trajectory_path":format!("runs/{run}/trajectories/{name}"),"active_puffs":s.puffs.len(),"mass_balance":s.balance()}));
     }
-    let status =
-        if input.source_state != "ok" || first.ledger.values().any(|l| l.unresolved_kg > 0.) {
-            "partial"
-        } else if first.ledger.is_empty() {
-            "no_fire_detected"
-        } else if first.puffs.is_empty() {
-            "no_active_smoke"
-        } else {
-            "experimental"
-        };
-    let meta = json!({"schema_version":1,"active_run_id":run,"reference_time_utc":stamp(first.time),"published_at_utc":stamp(chrono::Utc::now().timestamp()),"scientific_mode":"trajectory_only","concentration_available":false,"status":status,"source_state":input.source_state,"source_count":first.ledger.values().filter(|l|l.event.mass_kg>0.).count(),"active_puffs":first.puffs.len(),"target_hours":72,"available_hours":frames.len()-1,"trajectory_display":"up to 128 representative puff paths; all mass retained in state","frames":frames,"wind_path":format!("runs/{run}/wind.json"),"provider":"NOAA NOMADS","meteorological_model":"GFS 0.25° 10m U/V","engine":"Rust · RK2 surface-wind trajectories","emission_model":"Fuel-specific full_grid_1km_v1","scenario_id":"uniform24h_including_peat_v1","release_duration_seconds":86400,"release_interval_seconds":600,"integration_step_seconds":300,"receptor_height_agl_m":null,"output_grid_resolution_m":null,"mixing_height_source":null,"averaging_period":null,"units":{"mass":"kg","wind":"m/s","trajectory":"WGS84 lon/lat"},"automatic_update_target_minutes":30,"mock":input.mock,"replayed":replayed,"mass_balance":first.balance(),"provenance":input.provenance,"limitations":["Surface-wind trajectory approximation only; not a concentration or health forecast","No vertical meteorology, plume rise, mixing height, deposition or chemical transformation","24h uniform release is an assumed full-grid daily scenario, not measured burning duration","Sources before available wind coverage are unresolved; no current wind substituted for history","Forecast assumes no additional undetected fires; zero active puffs is not proof of clean air"]});
+    let status = if input.source_state != "ok" || first.entries().any(|l| l.unresolved_kg > 0.) {
+        "partial"
+    } else if first.entries().next().is_none() {
+        "no_fire_detected"
+    } else if first.puffs.is_empty() {
+        "no_active_smoke"
+    } else {
+        "experimental"
+    };
+    let meta = json!({"schema_version":1,"active_run_id":run,"reference_time_utc":stamp(first.time),"published_at_utc":stamp(chrono::Utc::now().timestamp()),"scientific_mode":"trajectory_only","concentration_available":false,"status":status,"source_state":input.source_state,"source_count":first.entries().filter(|l|l.event.mass_kg>0.).count(),"active_puffs":first.puffs.len(),"target_hours":72,"available_hours":frames.len()-1,"trajectory_display":"up to 128 representative puff paths; all mass retained in state","frames":frames,"wind_path":format!("runs/{run}/wind.json"),"provider":"NOAA NOMADS","meteorological_model":"GFS 0.25° 10m U/V","engine":"Rust · RK2 surface-wind trajectories","emission_model":"Fuel-specific full_grid_1km_v1","scenario_id":"uniform24h_including_peat_v1","release_duration_seconds":86400,"release_interval_seconds":600,"integration_step_seconds":300,"receptor_height_agl_m":null,"output_grid_resolution_m":null,"mixing_height_source":null,"averaging_period":null,"units":{"mass":"kg","wind":"m/s","trajectory":"WGS84 lon/lat"},"automatic_update_target_minutes":30,"mock":input.mock,"replayed":replayed,"mass_balance":first.balance(),"provenance":input.provenance,"limitations":["Surface-wind trajectory approximation only; not a concentration or health forecast","No vertical meteorology, plume rise, mixing height, deposition or chemical transformation","24h uniform release is an assumed full-grid daily scenario, not measured burning duration","Sources before available wind coverage are unresolved; no current wind substituted for history","Forecast assumes no additional undetected fires; zero active puffs is not proof of clean air"]});
     write(&root.join("metadata.json"), &meta)?;
     write(
         &root.join("diagnostics/mass_balance.json"),
@@ -94,7 +118,7 @@ pub fn publish(
     )?;
     write(
         &root.join("summary.json"),
-        &json!({"status":status,"reference_time_utc":stamp(first.time),"source_count":first.ledger.values().filter(|l|l.event.mass_kg>0.).count(),"active_puffs":first.puffs.len(),"concentration_available":false}),
+        &json!({"status":status,"reference_time_utc":stamp(first.time),"source_count":first.entries().filter(|l|l.event.mass_kg>0.).count(),"active_puffs":first.puffs.len(),"concentration_available":false}),
     )?;
     write(&out.join("manifest.json"), &meta)?;
     Ok(frames.len())

@@ -33,11 +33,13 @@ pub struct State {
     pub ledger: BTreeMap<String, Ledger>,
     pub puffs: Vec<Puff>,
     pub exported_kg: f64,
+    pub sealed: BTreeMap<String, Ledger>,
+    pub base_exported_kg: f64,
 }
 impl State {
     pub fn new(time: i64, mock: bool) -> Self {
         Self {
-            schema_version: 1,
+            schema_version: 2,
             config: CONFIG.into(),
             mock,
             origin: time,
@@ -45,31 +47,70 @@ impl State {
             ledger: BTreeMap::new(),
             puffs: vec![],
             exported_kg: 0.,
+            sealed: BTreeMap::new(),
+            base_exported_kg: 0.,
+        }
+    }
+    pub fn entries(&self) -> impl Iterator<Item = &Ledger> {
+        self.ledger.values().chain(self.sealed.values())
+    }
+    pub fn seal_idle(&mut self) {
+        // Only seal fully accounted releases after every puff has exited the domain.
+        // Stable IDs remain in the ledger; no mass is discarded or emitted again.
+        if self.puffs.is_empty()
+            && self.ledger.values().all(|l| {
+                l.event.start + 86400 <= self.time
+                    && (l.released_kg + l.unresolved_kg - l.event.mass_kg).abs()
+                        < 1e-7 * l.event.mass_kg.max(1.)
+            })
+        {
+            self.sealed.append(&mut self.ledger);
+            self.base_exported_kg = self.exported_kg;
+            self.origin = self.time;
         }
     }
     pub fn reconcile(&mut self, input: &Input) -> Result<bool> {
         ensure!(
-            self.schema_version == 1 && self.config == CONFIG && self.mock == input.mock,
+            self.schema_version == 2 && self.config == CONFIG && self.mock == input.mock,
             "checkpoint incompatible"
         );
         ensure!(input.reference >= self.time, "reference before checkpoint");
-        let revised = input
+        let revised = input.events.iter().any(|e| {
+            self.ledger
+                .get(&e.id)
+                .or_else(|| self.sealed.get(&e.id))
+                .is_some_and(|l| l.event != *e)
+        });
+        if !revised {
+            self.seal_idle();
+        }
+        // Revised sealed sources can be replayed independently: transport is linear,
+        // and all of their old puffs had already left the domain before sealing.
+        let changed_sealed: Vec<String> = input
             .events
             .iter()
-            .any(|e| self.ledger.get(&e.id).is_some_and(|l| l.event != *e));
+            .filter(|e| self.sealed.get(&e.id).is_some_and(|l| l.event != **e))
+            .map(|e| e.id.clone())
+            .collect();
+        let candidates: Vec<&Event> = input
+            .events
+            .iter()
+            .filter(|e| !self.sealed.contains_key(&e.id) || changed_sealed.contains(&e.id))
+            .collect();
         let start = self
             .ledger
             .values()
             .map(|l| l.event.start)
-            .chain(input.events.iter().map(|e| e.start))
+            .chain(candidates.iter().map(|e| e.start))
             .min()
             .unwrap_or(self.origin)
             .min(self.origin);
         let covered = covers(&input.winds, start, self.time);
-        let late = input
-            .events
-            .iter()
-            .any(|e| !self.ledger.contains_key(&e.id) && e.start < self.time);
+        let late = input.events.iter().any(|e| {
+            !self.ledger.contains_key(&e.id)
+                && !self.sealed.contains_key(&e.id)
+                && e.start < self.time
+        });
         ensure!(
             !revised || covered,
             "revision requires historical wind replay; keeping last good checkpoint"
@@ -81,16 +122,29 @@ impl State {
                 .iter()
                 .map(|(id, l)| (id.clone(), l.event.clone()))
                 .collect();
+            let mut sealed = self.sealed.clone();
+            let mut base = self.base_exported_kg;
+            for id in changed_sealed {
+                if let Some(l) = sealed.remove(&id) {
+                    base -= l.released_kg;
+                }
+            }
+            ensure!(base >= -1e-7, "invalid sealed mass baseline");
             for e in &input.events {
-                all.insert(e.id.clone(), e.clone());
+                if !sealed.contains_key(&e.id) {
+                    all.insert(e.id.clone(), e.clone());
+                }
             }
             *self = Self::new(start, self.mock);
+            self.sealed = sealed;
+            self.base_exported_kg = base.max(0.);
+            self.exported_kg = base.max(0.);
             for e in all.values() {
                 self.add(e);
             }
         }
         for e in &input.events {
-            if !self.ledger.contains_key(&e.id) {
+            if !self.ledger.contains_key(&e.id) && !self.sealed.contains_key(&e.id) {
                 self.add(e);
             }
         }
@@ -187,10 +241,10 @@ impl State {
         self.verify()
     }
     pub fn balance(&self) -> serde_json::Value {
-        let released: f64 = self.ledger.values().map(|l| l.released_kg).sum();
+        let released: f64 = self.entries().map(|l| l.released_kg).sum();
         let airborne: f64 = self.puffs.iter().map(|p| p.mass_kg).sum();
-        let unresolved: f64 = self.ledger.values().map(|l| l.unresolved_kg).sum();
-        let total: f64 = self.ledger.values().map(|l| l.event.mass_kg).sum();
+        let unresolved: f64 = self.entries().map(|l| l.unresolved_kg).sum();
+        let total: f64 = self.entries().map(|l| l.event.mass_kg).sum();
         serde_json::json!({"scenario_mass_kg":total,"released_kg":released,"airborne_kg":airborne,"exported_kg":self.exported_kg,"deposited_kg":0.,"pruned_kg":0.,"unresolved_kg":unresolved,"pending_kg":(total-released-unresolved).max(0.),"residual_kg":released-airborne-self.exported_kg})
     }
     pub fn verify(&self) -> Result<()> {

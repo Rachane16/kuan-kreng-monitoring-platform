@@ -231,3 +231,58 @@ fn replay_coverage_can_span_archived_runs_without_mixed_interpolation() {
     s.verify().unwrap();
     assert!((s.balance()["released_kg"].as_f64().unwrap() - 144.).abs() < 1e-8);
 }
+
+#[test]
+fn sealed_idle_history_does_not_block_new_sources_or_duplicate_mass() {
+    let mut i = input(100., 0.);
+    let mut s = State::new(0, true);
+    s.reconcile(&i).unwrap();
+    s.advance(30 * 3600, &i).unwrap();
+    s.seal_idle();
+    assert!(s.puffs.is_empty());
+    assert!(s.ledger.is_empty());
+    assert_eq!(s.sealed.len(), 1);
+    assert!((s.exported_kg - 864.).abs() < 1e-7);
+    i.reference = 32 * 3600;
+    i.winds[0].frames.retain(|f| f.time >= 30 * 3600);
+    let mut fresh = i.events[0].clone();
+    fresh.id = "new-day:grid:scenario".into();
+    fresh.start = 31 * 3600;
+    i.events.push(fresh);
+    s.reconcile(&i).unwrap();
+    s.advance(i.reference, &i).unwrap();
+    s.verify().unwrap();
+    assert!((s.balance()["released_kg"].as_f64().unwrap() - 900.).abs() < 1e-7);
+    assert_eq!(s.sealed.len(), 1);
+    assert_eq!(s.ledger.len(), 1);
+}
+#[test]
+fn sealed_revision_replays_only_affected_source_with_mass_baseline() {
+    let mut i = input(100., 0.);
+    let mut s = State::new(0, true);
+    s.reconcile(&i).unwrap();
+    s.advance(30 * 3600, &i).unwrap();
+    s.seal_idle();
+    i.reference = 30 * 3600;
+    i.events[0].mass_kg *= 2.;
+    assert!(s.reconcile(&i).unwrap());
+    s.advance(i.reference, &i).unwrap();
+    s.seal_idle();
+    s.verify().unwrap();
+    assert!((s.exported_kg - 1728.).abs() < 1e-7);
+    assert_eq!(s.sealed.len(), 1);
+}
+#[test]
+fn empty_now_checkpoint_is_canonical_across_restarts() {
+    let mut i = input(0., 0.);
+    i.events.clear();
+    let mut s = State::new(0, true);
+    s.reconcile(&i).unwrap();
+    s.advance(3600, &i).unwrap();
+    s.seal_idle();
+    let first = bincode::serialize(&s).unwrap();
+    s.reconcile(&i).unwrap();
+    s.advance(3600, &i).unwrap();
+    s.seal_idle();
+    assert_eq!(first, bincode::serialize(&s).unwrap());
+}

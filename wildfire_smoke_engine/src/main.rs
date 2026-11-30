@@ -42,6 +42,7 @@ fn main() -> Result<()> {
     };
     let replayed = now.reconcile(&input)?;
     now.advance(input.reference, &input)?;
+    now.seal_idle();
     let mut identity = raw.clone();
     identity.extend(bincode::serialize(&now)?);
     let run = format!("{}-{}", input.reference, &export::hash(&identity)[..12]);
