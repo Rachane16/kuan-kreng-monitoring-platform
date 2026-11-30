@@ -12,7 +12,9 @@
   <script defer src="./model.js?v=2"></script><script defer src="./charts.js?v=4"></script><script defer src="./station-model.js?v=1"></script><script defer src="./station-live.js?v=1"></script><script defer src="./station-map.js?v=3"></script>
 <link rel="stylesheet" href="./v2.css?v=20261130-v2"><link rel="stylesheet" href="./refinements.css?v=20261130-r3"><script src="./ui-preferences.js?v=20261130-r2"></script>
 <script defer src="./forecast-model.js?v=3"></script><script defer src="./wind.js?v=4"></script>
-<script defer src="./app.js?v=20261130-r4"></script>
+<script defer src="./smoke.js?v=1"></script>
+<script defer src="./app.js?v=20261130-smoke1"></script>
+<link rel="stylesheet" href="./smoke.css?v=1">
 <link rel="stylesheet" href="./review.css?v=20261130-r4">
 </head>
 <body>
@@ -24,6 +26,7 @@
 <button type="button" data-view="overview" class="active" aria-current="page"><span class="nav-icon">◫</span><span class="nav-copy"><strong>ภาพรวมสถานการณ์</strong><small>OVERVIEW</small></span></button>
 <button type="button" data-view="air"><span class="nav-icon">≋</span><span class="nav-copy"><strong>การประมาณค่าฝุ่น</strong><small>AIR CONCENTRATION</small></span></button>
 <button type="button" data-view="fire"><span class="nav-icon">♧</span><span class="nav-copy"><strong>จุดความร้อนและการปล่อยฝุ่น</strong><small>FIRE &amp; EMISSIONS</small></span></button>
+<button type="button" data-view="smoke"><span class="nav-icon" aria-hidden="true">≋</span><span class="nav-copy"><strong>ติดตามควันไฟป่า</strong><small>FOREST FIRE SMOKE</small></span></button>
 <button type="button" id="open-about" aria-haspopup="dialog" aria-controls="about-dialog" aria-expanded="false"><span class="nav-icon">ⓘ</span><span class="nav-copy"><strong>เกี่ยวกับข้อมูล</strong><small>ABOUT THE DATA</small></span></button>
 </nav>
 <section class="sidebar-dates" id="date-toolbar" aria-label="เลือกวันและช่วงข้อมูล">

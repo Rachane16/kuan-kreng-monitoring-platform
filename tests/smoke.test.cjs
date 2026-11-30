@@ -1,0 +1,18 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const S=require('../web/smoke.js');
+const frame={forecast_hour:0,valid_time_utc:'2026-11-30T15:00:00Z',trajectory_path:'runs/1796050800-abcdef123456/trajectories/f000.geojson',concentration_path:'runs/1796050800-abcdef123456/forecast/f000.geojson'};
+const manifest=()=>({schema_version:1,mock:false,scientific_mode:'trajectory_only',active_run_id:'1796050800-abcdef123456',reference_time_utc:frame.valid_time_utc,concentration_available:false,frames:[{...frame}],status:'partial'});
+test('smoke rejects mock production, mixed runs and invented times',()=>{
+ assert.equal(S.manifest(manifest()).status,'partial');for(const mutate of [m=>m.mock=true,m=>m.frames[0].trajectory_path='runs/other/trajectories/f000.geojson',m=>m.frames[0].valid_time_utc='2026-11-30T16:00:00Z',m=>m.concentration_available=true]){const m=manifest();mutate(m);assert.throws(()=>S.manifest(m));}
+});
+test('trajectory requires actual vertex times and matching frame',()=>{
+ const fc={type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'LineString',coordinates:[[100,8],[100.1,8.1]]},properties:{valid_time_utc:frame.valid_time_utc,forecast_hour:0,point_times_utc:['2026-11-30T14:00:00Z',frame.valid_time_utc]}}]};
+ assert.equal(S.geojson(fc,frame,'trajectory'),fc);fc.features[0].properties.point_times_utc[1]='2026-12-01T00:00:00Z';assert.throws(()=>S.geojson(fc,frame,'trajectory'));
+});
+test('concentration bands reject arbitrary point values and nonfinite geometry',()=>{
+ const fc={type:'FeatureCollection',features:[{geometry:{type:'Polygon',coordinates:[[[100,8],[100.1,8],[100,8.1],[100,8]]]},properties:{valid_time_utc:frame.valid_time_utc,forecast_hour:0,concentration_band:1,concentration_lower_ugm3:1,concentration_upper_ugm3:15}}]};
+ S.geojson(fc,frame,'concentration');fc.features[0].geometry.coordinates[0][0][0]=NaN;assert.throws(()=>S.geojson(fc,frame,'concentration'));
+});
+test('partial, unavailable and stale remain distinct; opacity clamps',()=>{
+ assert.equal(S.freshness(null),'unavailable');assert.equal(S.freshness(manifest(),Date.parse(frame.valid_time_utc)+3600000),'partial');assert.equal(S.freshness(manifest(),Date.parse(frame.valid_time_utc)+4*3600000),'stale');assert.equal(S.opacity(0),0);assert.equal(S.opacity(75),.75);assert.equal(S.opacity(100),1);
+});
