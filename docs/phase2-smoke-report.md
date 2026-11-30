@@ -40,7 +40,7 @@ NOAA NOMADS GFS 0.25°, 10m U/V, 25×21 native points, m/s, หนึ่ง veri
 - ตั้งต้นมีข้อมูลไฟ `partial` และไม่มี source ใน 96h ล่าสุด จึงมี empty FeatureCollection จริง ไม่สร้างควันตกแต่ง
 - ไฟจริงล่าสุดใน retained history 9 ก.ย. 2569 ไม่ถูกย้ายมาใช้กับลมเดือนพฤศจิกายน
 - ช่วงพยากรณ์จำกัดตาม wind coverage จริง; 72h เป็น target ไม่รับประกันครบทุก run
-- เก็บ archive เริ่มจากวันที่เปิด Phase 2 ไม่มีลมย้อนหลังเดือนกันยายนสำหรับ hindcast
+- ณ การเผยแพร่ Phase 2 ครั้งแรกยังไม่มีลมย้อนหลังเดือนกันยายน ต่อมาเพิ่ม archived NOAA GFS และผลคำนวณย้อนหลังจริงแล้ว ดู [รายงาน historical reconstruction](smoke-history-report.md)
 - กริดเดิมที่เกิดไฟหลายวันยังเป็น independent daily emission scenarios ตามต้นทาง
 
 ## วิธี build/run/replay/mock

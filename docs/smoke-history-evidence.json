@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "september-6-9",
+      "status": "experimental",
+      "run_id": "1788696000-2e69ea682800",
+      "wind_run_utc": "2026-09-05T00:00:00Z",
+      "wind_verified_hourly_fields": 109,
+      "frames": 73,
+      "nonempty_frames": 73,
+      "observations": 44,
+      "source_grid_days": 16,
+      "fire_dates": [
+        "2026-09-06",
+        "2026-09-07",
+        "2026-09-08",
+        "2026-09-09"
+      ],
+      "preferred_time_utc": "2026-09-09T12:00:00Z",
+      "preferred_paths": 106,
+      "preferred_active_puffs": 211,
+      "max_mass_residual_kg": 1.709850039333105e-10,
+      "unresolved_mass_kg": 0.0,
+      "source_history_complete": true,
+      "public_bytes": 2276069,
+      "manifest_sha256": "130de2d2272ab8e6808dcca72524dcab0d8c521cd0d010ac9dda5718d8040f49"
+    },
+    {
+      "id": "august31-september3",
+      "status": "experimental",
+      "run_id": "1788177600-faeb66a65178",
+      "wind_run_utc": "2026-08-30T00:00:00Z",
+      "wind_verified_hourly_fields": 109,
+      "frames": 73,
+      "nonempty_frames": 73,
+      "observations": 10,
+      "source_grid_days": 8,
+      "fire_dates": [
+        "2026-08-31",
+        "2026-09-01",
+        "2026-09-02",
+        "2026-09-03"
+      ],
+      "preferred_time_utc": "2026-09-03T12:00:00Z",
+      "preferred_paths": 90,
+      "preferred_active_puffs": 90,
+      "max_mass_residual_kg": 6.621121428906918e-10,
+      "unresolved_mass_kg": 0.0,
+      "source_history_complete": true,
+      "public_bytes": 1950123,
+      "manifest_sha256": "ea8e96d22e309a9fd4faf611eeaf9b21341345c92894a397ef13c9d7ba9aec4f"
+    },
+    {
+      "id": "august-27-30",
+      "status": "experimental",
+      "run_id": "1787832000-647be630ae56",
+      "wind_run_utc": "2026-08-26T00:00:00Z",
+      "wind_verified_hourly_fields": 109,
+      "frames": 73,
+      "nonempty_frames": 50,
+      "observations": 11,
+      "source_grid_days": 7,
+      "fire_dates": [
+        "2026-08-27",
+        "2026-08-28",
+        "2026-08-30"
+      ],
+      "preferred_time_utc": "2026-08-30T12:00:00Z",
+      "preferred_paths": 65,
+      "preferred_active_puffs": 65,
+      "max_mass_residual_kg": 7.73070496506989e-12,
+      "unresolved_mass_kg": 0.0,
+      "source_history_complete": true,
+      "public_bytes": 1292489,
+      "manifest_sha256": "a739c3ad389c49abdd679c442463df7936eec1a3c259dba403451afbb55c752c"
+    },
+    {
+      "id": "august-15-18",
+      "status": "partial",
+      "run_id": "1786795200-6a5c5ce6fc7c",
+      "wind_run_utc": "2026-08-14T00:00:00Z",
+      "wind_verified_hourly_fields": 109,
+      "frames": 73,
+      "nonempty_frames": 70,
+      "observations": 35,
+      "source_grid_days": 16,
+      "fire_dates": [
+        "2026-08-15",
+        "2026-08-16",
+        "2026-08-17"
+      ],
+      "preferred_time_utc": "2026-08-17T12:00:00Z",
+      "preferred_paths": 69,
+      "preferred_active_puffs": 69,
+      "max_mass_residual_kg": 1.5133991837501526e-09,
+      "unresolved_mass_kg": 8775.200783558315,
+      "source_history_complete": true,
+      "public_bytes": 1475918,
+      "manifest_sha256": "511bc882cd92562af5df45f2aca402fc79738f9d5a2942bdd7a8a47db97549c2"
+    },
+    {
+      "id": "august-13-16",
+      "status": "partial",
+      "run_id": "1786622400-649e7d7f2682",
+      "wind_run_utc": "2026-08-12T00:00:00Z",
+      "wind_verified_hourly_fields": 109,
+      "frames": 73,
+      "nonempty_frames": 73,
+      "observations": 52,
+      "source_grid_days": 23,
+      "fire_dates": [
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-15",
+        "2026-08-16"
+      ],
+      "preferred_time_utc": "2026-08-15T12:00:00Z",
+      "preferred_paths": 119,
+      "preferred_active_puffs": 710,
+      "max_mass_residual_kg": 1.862645149230957e-09,
+      "unresolved_mass_kg": 0.0,
+      "source_history_complete": false,
+      "public_bytes": 1930054,
+      "manifest_sha256": "9306ecdd2c0d84a9d806c88be6f597007b7aa131283f52a58e01f822e8f52005"
+    }
+  ],
+  "unique_fire_dates": [
+    "2026-08-13",
+    "2026-08-14",
+    "2026-08-15",
+    "2026-08-16",
+    "2026-08-17",
+    "2026-08-27",
+    "2026-08-28",
+    "2026-08-30",
+    "2026-08-31",
+    "2026-09-01",
+    "2026-09-02",
+    "2026-09-03",
+    "2026-09-06",
+    "2026-09-07",
+    "2026-09-08",
+    "2026-09-09"
+  ],
+  "validated_hourly_frames": 365,
+  "native_archived_wind_fields": 545,
+  "mock": false,
+  "scientific_mode": "trajectory_only",
+  "live_manifest_sha256": "1e79ccffd9806d1a38dfb1bf54429f7c352e1821413c613f7df77ed531d48dd0",
+  "historical_run_url": "https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46467424117",
+  "ci_run_url": "https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46469824510",
+  "tests": {
+    "python": 33,
+    "node": 53,
+    "rust": 17,
+    "total": 103
+  },
+  "merge_sha": "57961447cbbdf3d1287e0b71148ac464b30bea35",
+  "deployment_run_url": "https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46470445649",
+  "production_http": {
+    "assets_sha256": {
+      "index.html": "b352df81e23199a26d64256eb45f39f4ee8f8aaf81c39d57948252168c0de12d",
+      "app.js": "680a7709e9c1b01c2d4aa4d80424e16b576936823a25e90b4058d3a3961b4cd8",
+      "smoke.js": "1eae462d693e9979648cb5627985597f77933f0b80fc312388f9a4a08d785b36",
+      "smoke.css": "fa70c68d00005bd6d29ec1f15dd0164d282605968f59da04b7ec406dbc228e6d",
+      "data/smoke/catalog.json": "8df59b7fcc2303469b8407e963576174e3485d41c4e9a3c2145aab71aab30800"
+    },
+    "cases": [
+      {
+        "case": "september-6-9",
+        "valid_time_utc": "2026-09-09T12:00:00Z",
+        "paths": 106,
+        "wind_run_utc": "2026-09-05T00:00:00Z"
+      },
+      {
+        "case": "august31-september3",
+        "valid_time_utc": "2026-09-03T12:00:00Z",
+        "paths": 90,
+        "wind_run_utc": "2026-08-30T00:00:00Z"
+      },
+      {
+        "case": "august-27-30",
+        "valid_time_utc": "2026-08-30T12:00:00Z",
+        "paths": 65,
+        "wind_run_utc": "2026-08-26T00:00:00Z"
+      },
+      {
+        "case": "august-15-18",
+        "valid_time_utc": "2026-08-17T12:00:00Z",
+        "paths": 69,
+        "wind_run_utc": "2026-08-14T00:00:00Z"
+      },
+      {
+        "case": "august-13-16",
+        "valid_time_utc": "2026-08-15T12:00:00Z",
+        "paths": 119,
+        "wind_run_utc": "2026-08-12T00:00:00Z"
+      }
+    ],
+    "live_case_remains_independent": true
+  }
+}
