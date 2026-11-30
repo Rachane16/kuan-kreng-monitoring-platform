@@ -84,6 +84,8 @@ jobs:
                   artifacts=json.load(response)['artifacts']
               if any(a['name']=='github-pages' and not a['expired'] for a in artifacts):
                   print('Pages artifact is available')
+                  # The deployment service can lag behind the artifact listing API.
+                  time.sleep(15)
                   break
               time.sleep(5)
           else:
