@@ -1,6 +1,6 @@
 # Phase 2 — Forest Fire Smoke
 
-สถานะ: Experimental **trajectory-only** deployment candidate; ไม่ใช่ Gaussian concentration release
+สถานะ: **เผยแพร่แล้ว — Experimental trajectory-only**; ยังไม่เปิด Gaussian concentration release
 
 ## ตรวจความเป็นไปได้และ baseline
 
@@ -78,7 +78,12 @@ Output: `web/data/smoke/manifest.json`, `runs/<id>/metadata.json`, hourly foreca
 - Browser ตรวจ mobile 390×844 ไม่มี horizontal overflow, desktop, light/dark, direct route, history, +24/+48, unavailable +72, keyboard slider, independent toggles และ no console errors
 - อัปเดต upstream จริงด้วย [air/GFS 46453688485](https://github.com/Rachane16/kuan-kreng-maiac-pm25/actions/runs/46453688485) และ [FIRMS 46453694376](https://github.com/Rachane16/kuan-kreng-grid-emission/actions/runs/46453694376) สำเร็จ ก่อน deployment
 
-## Pending / unverified
+## Implemented but unverified end-to-end
+
+- Concentration band adapter, legend และ opacity UI เตรียมไว้และตรวจเงื่อนไขตัวเลขแล้ว แต่ยังไม่มี validated Gaussian/isoband outputs สำหรับทดสอบ end-to-end ใน production
+- Benchmark ครอบคลุม empty real run และ 5-source mock เท่านั้น; ไม่ได้ยืนยัน full-AOI extreme-load performance หรือความแม่นยำภาคสนาม
+
+## Pending / Blocked scientific release
 
 - Gaussian concentration physics, stability/BLH/plume-height model, normalization verification, raster/contour topology, holes/saddles, receptor 2m และ concentration opacity rendering กับผลจำลองจริง ยังไม่ผ่าน gate และยังไม่ใช่ implementation ที่เปิดใช้งาน
 - ไม่มี Open-Meteo wind adapter ที่ทดสอบใน Phase 2 นี้: production ใช้ verified NOAA adapter เดิมเท่านั้น
@@ -90,4 +95,40 @@ Output: `web/data/smoke/manifest.json`, `runs/<id>/metadata.json`, hourly foreca
 
 ปิด schedule smoke.yml ก่อน แล้ว revert merge/Phase 2 commits ผ่าน commit ใหม่ หรือ deploy tree ของ `codex/before-smoke-phase2` ผ่าน pipeline เดิม ห้าม force-push main. เก็บ state branches ไว้เพื่อกู้คืนและตรวจสอบ ไม่แก้ผลคำนวณเดิมให้ดูเป็นข้อมูลใหม่
 
-สถานะ production, final SHA, PR และ screenshots เพิ่มใน release evidence หลังตรวจ URL จริงสำเร็จ
+## Production release — 30 พ.ย. 2569
+
+- [เว็บไซต์หมวด Smoke](https://rachane16.github.io/kuan-kreng-monitoring-platform/#smoke) และ [Overview](https://rachane16.github.io/kuan-kreng-monitoring-platform/#overview) ตรวจผ่านบน URL จริง
+- [PR #2](https://github.com/Rachane16/kuan-kreng-monitoring-platform/pull/2) merged; merge SHA `bee3d9f268fe7538509a30a9b8fdae471feaa519`
+- Implementation follow-up SHA `c660229f9b6edd1c610304844df7ec7710daf81d` แก้ retention ให้เก็บ active + สองรอบล่าสุดจริง และตรวจ absolute path ก่อนลบ snapshot
+- Published data/tree SHA `51edf0206f950992b42ce60198c782ae438ec1bc`; last successful smoke publication **30 พ.ย. 2569 23:26:31 น.** (`2026-11-30T16:26:31Z`)
+- Validation [46460335756](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46460335756): Python 29 + Node 51 + Rust 17 = **97 tests**, Rust fmt/clippy/build --locked ผ่านทั้ง Linux/Windows
+- Production smoke รอบ 1 [46460861108](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46460861108), รอบ 2 [46461172132](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46461172132), และรอบล่าสุด [46461830535](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46461830535) **success**
+- ทั้งสามรอบ NOW checkpoint schema v2 มี SHA-256 ตรงกัน `5cbeca697bbcb7d8eb90fac6576651afeca9c295b82c08cd4f24eaf13c735c1e`; zero-source production run ไม่ปล่อยมวลซ้ำ และ positive-source idempotency/revision/closed-history cases ตรวจผ่าน numerical tests
+- Publisher ข้อมูลล่าสุด [46461509393](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46461509393) **success**; ทดสอบ Python/Node regression ผ่านอีกครั้งหลังรับ upstream ใหม่
+- ระหว่าง release เคยมี publisher run `46460861431` push ถูกปฏิเสธเพราะ source commit ใหม่เข้ามาระหว่างทำงาน ไม่มี force push; รันใหม่สำเร็จตามลิงก์ด้านบน ส่วน pending run เก่าบางรอบถูกยกเลิกโดย shared concurrency policy
+- Current run `1796054400-322971d9a96a`: reference 23:00 น., **72 actual frames / +71h available**, ถึง 3 ธ.ค. 2569 22:00 น.; +72h ปิดตามข้อมูลจริง
+- Actual inputs: air commit `996e5f6780cff167a3825099b9a84bd099cf8b8a`, fire commit `27866cbbba537f48b23e4dd12990f8837fbe1554`
+- สถานะ `partial` เพราะ FIRMS บางแหล่งไม่ครบ, 0 modeled sources/active puffs ในช่วงที่ใช้; ไม่ใช่การยืนยันว่าไม่มีไฟหรือไม่มีมลพิษ
+- ตรวจ HTTP assets `index.html`, `app.js`, `smoke.js`, `smoke.css` เทียบ Git blobs ตรงกัน และอ่าน GeoJSON gzip จริงที่ 0/24/48/71h สำเร็จ ไม่มี mock production
+- Public smoke snapshot ทั้งสามรอบรวม ~652 KB, durable state/archive ~164 KB ในรอบล่าสุด; เป้าหมาย polling 30 นาที ไม่มีบริการ cloud แบบชำระเงินใหม่
+- รายละเอียดตัวเลขและ provenance: [phase2-release-evidence.json](phase2-release-evidence.json)
+
+## ไฟล์หลักที่เปลี่ยน
+
+- Frontend: `web/index.html`, `web/app.js`, `web/smoke.js`, `web/smoke.css`
+- Backend/data integration: `scripts/smoke_pipeline.py`, `scripts/smoke_mock.py`, versioned `web/data/smoke/`
+- Rust: `wildfire_smoke_engine/Cargo.toml`, `Cargo.lock`, `src/{lib,main,ingest,geo,interpolation,state,forecast,export}.rs`, `tests/numerics.rs`
+- Tests: `tests/test_smoke_pipeline.py`, `tests/smoke.test.cjs`
+- Automation: `.github/workflows/smoke.yml`, `smoke-verify.yml`, `platform.yml`, `validate_v2.yml`; `.gitignore` แยก state/build artifacts จาก Pages
+- [Review source diff](https://github.com/Rachane16/kuan-kreng-monitoring-platform/pull/2/files), [retention follow-up](https://github.com/Rachane16/kuan-kreng-monitoring-platform/commit/c660229f9b6edd1c610304844df7ec7710daf81d)
+
+## Screenshot จาก production
+
+![Forest Fire Smoke desktop](previews/smoke-production-desktop.jpg)
+![Forecast controls](previews/smoke-production-controls.jpg)
+![Mobile 390x844](previews/smoke-production-mobile.jpg)
+![Overview smoke summary](previews/smoke-production-overview.jpg)
+
+ภาพ mock ที่ใช้ทดสอบมีป้ายชัดเจนและอยู่ในรายงานเท่านั้น:
+
+![MOCK TEST ONLY](previews/smoke-mock-only.jpg)

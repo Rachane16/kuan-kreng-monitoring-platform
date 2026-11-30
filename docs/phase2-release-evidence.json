@@ -1,0 +1,85 @@
+{
+  "publication_commit": "51edf0206f950992b42ce60198c782ae438ec1bc",
+  "implementation_commit": "c660229f9b6edd1c610304844df7ec7710daf81d",
+  "merge_commit": "bee3d9f268fe7538509a30a9b8fdae471feaa519",
+  "pr": "https://github.com/Rachane16/kuan-kreng-monitoring-platform/pull/2",
+  "verified_http_assets": [
+    "index.html",
+    "app.js",
+    "smoke.js",
+    "smoke.css"
+  ],
+  "run_id": "1796054400-322971d9a96a",
+  "reference_time_utc": "2026-11-30T16:00:00Z",
+  "last_success_utc": "2026-11-30T16:26:31Z",
+  "status": "partial",
+  "scientific_mode": "trajectory_only",
+  "available_hours": 71,
+  "frames": 72,
+  "mock": false,
+  "mass_balance": {
+    "airborne_kg": -0.0,
+    "deposited_kg": 0.0,
+    "exported_kg": 0.0,
+    "pending_kg": 0.0,
+    "pruned_kg": 0.0,
+    "released_kg": -0.0,
+    "residual_kg": 0.0,
+    "scenario_mass_kg": -0.0,
+    "unresolved_kg": -0.0
+  },
+  "provenance": {
+    "air_commit": "996e5f6780cff167a3825099b9a84bd099cf8b8a",
+    "code_sha": "fc13f3001259d864f1a7c6c4e4327f70c94526a5",
+    "emission_files_sha256": {
+      "2026-11-26": "b9c6495ea6cba2d1a40f30f86da8886fcdc8e47a43238522c649d023b87dc092",
+      "2026-11-27": "0c01c0eeb99538dba59a48645c4733a89be42ee28b3fb8a0996929f6d56fb13c",
+      "2026-11-28": "e2d12c72bc511a3776190a85413682e41cb22ad256bcc68f155d3e6b08082559",
+      "2026-11-29": "7b4bbf2e686b44a9869225507340d1a3f90a260faef73da31138d6c30a7b8018",
+      "2026-11-30": "3dbb546a158d86f9eb21bec3a64cdbe67dd0cb777bb0433b7ea7dd384e507e74"
+    },
+    "fire_commit": "27866cbbba537f48b23e4dd12990f8837fbe1554",
+    "first_available_wind_utc": "2026-11-30T13:00:00+00:00",
+    "native_resolution_degrees": 0.25,
+    "wind_content_sha256": "48d992d413fdade6fb8a087d06fc338034228b76bf3f7ecb190c0600b184c0c2",
+    "wind_model_run_time": "2026-11-30T06:00:00+00:00",
+    "wind_retrieved_at_utc": "2026-11-30T15:44:43.850327+00:00"
+  },
+  "http_frames": [
+    {
+      "hour": 0,
+      "time": "2026-11-30T16:00:00Z",
+      "features": 0
+    },
+    {
+      "hour": 24,
+      "time": "2026-12-01T16:00:00Z",
+      "features": 0
+    },
+    {
+      "hour": 48,
+      "time": "2026-12-02T16:00:00Z",
+      "features": 0
+    },
+    {
+      "hour": 71,
+      "time": "2026-12-03T15:00:00Z",
+      "features": 0
+    }
+  ],
+  "retained_runs": 3,
+  "tests": {
+    "python": 29,
+    "node": 51,
+    "rust": 17,
+    "total": 97
+  },
+  "successful_workflows": {
+    "validation": 46460335756,
+    "production_smoke_first": 46460861108,
+    "production_smoke_second": 46461172132,
+    "production_sync": 46461509393,
+    "production_smoke_latest": 46461830535
+  },
+  "restart_checkpoint_sha256": "5cbeca697bbcb7d8eb90fac6576651afeca9c295b82c08cd4f24eaf13c735c1e"
+}
