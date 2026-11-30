@@ -50,7 +50,7 @@ Main platform คง sync ทุก 30 นาที พร้อม pin source c
 
 ## 14. Actual test results
 - Main platform: Python 22 tests ผ่าน; JavaScript 41 tests ผ่าน รวม exact-time/missing, Direct ไม่ fallback, wind U/V/direction/interpolation/orientation, native snapshot, hotspot cap และ stale timestamps
-- CI ของเว็บไซต์หลังรวม main และโลโก้ใหม่ผ่าน: [46387419993](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46387419993)
+- CI ของเว็บไซต์หลังรวม main และโลโก้ใหม่ผ่าน: [46387419993](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46387419993) และรอบแก้ playback สุดท้าย [46388199097](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46388199097)
 - Upstream local: Python 27 tests ผ่าน โดย 1 รายการข้ามเพราะไม่มี HDF dependency; JavaScript 10 tests ผ่าน CI ติดตั้ง dependency จริงและตรวจ inference/API แยกต่างหาก
 - Browser จริง: ทั้งสามโหมด, CAMS ET/Direct/AOD, +72h, ไม่มีข้อมูลไฟอนาคต, Wind popup, basemap switching โดยคงเวลา/ลม, compact drawer และมือถือ 390×844 ไม่ล้นแนวนอน
 - CSV ดาวน์โหลดจริง 5 แถว มี dataset/provider/time/U/V/speed/direction/run/retrieval ตรวจไฟล์ที่ดาวน์โหลดแล้ว
@@ -80,7 +80,7 @@ Pending: อนุมัติ production migration ตามข้อ 24 ขอ
 
 ## 18. Commits and deployment status
 Baseline platform `d8ecb15fef28e518ac1654a56686b3128e7f93ea`, upstream `919e75b6dcfd732ef46bf58ee26d709c8968d136`
-Platform implementation `f0a738f`, รวมข้อมูล main ล่าสุดใน `a02fa96b33733a8d8264813438df1838e0a8e789`; upstream model/API validation code `edc565c` และ snapshot provenance `5626d7b`
+Platform implementation `f0a738f`, รวมข้อมูล main ล่าสุดใน `a02fa96b33733a8d8264813438df1838e0a8e789`, แก้ playback ใน `590c560`; upstream model/API validation code `edc565c` และ snapshot provenance `5626d7b`
 Draft PR: [เว็บไซต์หลัก #1](https://github.com/Rachane16/kuan-kreng-monitoring-platform/pull/1), [upstream #1](https://github.com/Rachane16/kuan-kreng-maiac-pm25/pull/1)
 การเปลี่ยนอยู่บน `codex/platform-v2`; ตรวจ SHA ล่าสุดและ CI ได้จาก PR รุ่นทดลอง Production main ยังทำงานต่อโดยไม่ถูกแทน V2
 
