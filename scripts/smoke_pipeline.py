@@ -226,9 +226,12 @@ def run(data, durable, engine, reference, code_sha):
         if (durable/'winds.json.gz').exists():(durable/'winds.json.gz').unlink()
         atomic_json(durable/'events.json', payload['events'])
         # Keep 3 recent immutable runs, not 73*unbounded runs in Pages.
-        runs=sorted((output/'runs').iterdir(),key=lambda p:p.name,reverse=True)
-        for old in runs[3:]:
-            if old.name != m['active_run_id']:
+        runs=sorted((output/'runs').iterdir(),key=lambda p:load(p/'metadata.json')['published_at_utc'],reverse=True)
+        keep={m['active_run_id']}|{p.name for p in [p for p in runs if p.name!=m['active_run_id']][:2]}
+        for old in runs:
+            if old.name not in keep:
+                if not old.resolve().is_relative_to((output/'runs').resolve()):
+                    raise ValueError('Unsafe smoke retention path')
                 shutil.rmtree(old)
         stats=dict(run_id=m['active_run_id'], reference_time_utc=m['reference_time_utc'],
                    frames=len(m['frames']), status=m['status'], elapsed_seconds=time.perf_counter()-started,
