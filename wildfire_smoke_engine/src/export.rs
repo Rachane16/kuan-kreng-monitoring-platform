@@ -183,6 +183,7 @@ pub fn publish(
     meta["meteorological_coverage"] = json!({"height_m":10,"vertical_transport":false,"bounds":[input.winds[0].longitudes[0],input.winds[0].latitudes[0],input.winds[0].longitudes.last(),input.winds[0].latitudes.last()],"domain_exit_accounting":"whole-puff center-exit export; Gaussian tail crop recorded separately"});
     meta["concentration_gate"] = json!({"available":false,"reason":"upstream GFS vertical fields exist but ingestion, BLH/stability/Kz/injection-height and vertical transport have not been validated","required":["same-event dynamic BLH","atmospheric stability and Kz","injection height","vertical transport","2m receptor normalization"]});
     if d.enabled() {
+        meta["scientific_validation_status"] = json!("pending_geometry_validation");
         meta["units"]["mass_loading"] = json!("kg/km2");
         meta["output_grid_resolution_m"] = json!(d.grid_m);
         meta["engine"] = json!("Rust · RK2 + horizontal Gaussian cell-area means");

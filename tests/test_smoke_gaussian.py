@@ -11,8 +11,12 @@ class GaussianGateTests(unittest.TestCase):
         rows=json.loads(Path(os.environ['KK_CONTOUR_TEST_FIXTURE']).read_text(encoding='utf-8'))
         self.assertEqual([r['case'] for r in rows],list(range(16)))
         for row in rows:
-            for f in row['features']:
-                self.assertTrue(shape(f['geometry']).is_valid, row['case'])
+            covered=None
+            for f in reversed(row['features']):
+                g=shape(f['geometry']);self.assertTrue(g.is_valid,row['case'])
+                band=g if covered is None else g.difference(covered)
+                self.assertTrue(band.is_valid,row['case'])
+                covered=g if covered is None else covered.union(g)
     def feature(self):
         return dict(type='FeatureCollection',features=[dict(type='Feature',geometry=dict(type='Polygon',coordinates=[[[100,8],[100.1,8],[100,8.1],[100,8]]]),properties=dict(valid_time_utc='2026-09-08T12:00:00Z',forecast_hour=48,mass_loading_band=1,mass_loading_lower_kg_km2=.01,mass_loading_upper_kg_km2=.1,unit='kg/km2',quantity='vertically_integrated_pm25_mass_loading'))])
     def test_wrong_units_time_and_self_intersection_refused(self):

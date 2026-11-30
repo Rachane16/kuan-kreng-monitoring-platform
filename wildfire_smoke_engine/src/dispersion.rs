@@ -247,8 +247,6 @@ impl Raster {
             .map(|v| if v.is_finite() { *v } else { 0. })
             .collect();
         let max = self.diagnostics["maximum_kg_km2"].as_f64().unwrap();
-        let mut thresholds = THRESHOLDS.to_vec();
-        thresholds.push(max.max(1000.) * 2. + 1.);
         // contour-rs marching squares: all 16 configurations, deterministic saddle
         // connectivity, linear edge interpolation, nested holes and disconnected rings.
         let bands = contour::ContourBuilder::new(nx, ny, true)
@@ -256,7 +254,7 @@ impl Raster {
             .y_origin(self.y0 + 0.5 * self.spacing)
             .x_step(self.spacing)
             .y_step(self.spacing)
-            .isobands(&vals, &thresholds)?;
+            .contours(&vals, &THRESHOLDS)?;
         let mut features = vec![];
         for (i, band) in bands.into_iter().enumerate() {
             let mut feature = serde_json::to_value(band.to_geojson())?;
@@ -284,7 +282,7 @@ impl Raster {
             features.push(feature);
         }
         Ok(
-            json!({"type":"FeatureCollection","features":features,"mass_loading_available":true,"display_state":if max<THRESHOLDS[0]{if self.diagnostics["puffs_used"]==0{"no_active_smoke"}else{"below_display_threshold"}}else{"available"},"diagnostics":self.diagnostics}),
+            json!({"type":"FeatureCollection","features":features,"geometry_representation":"cumulative_superlevel_candidates","bands_exclusive":false,"mass_loading_available":true,"display_state":if max<THRESHOLDS[0]{if self.diagnostics["puffs_used"]==0{"no_active_smoke"}else{"below_display_threshold"}}else{"available"},"diagnostics":self.diagnostics}),
         )
     }
 }

@@ -143,7 +143,7 @@ fn marching_squares_all_16_cases_saddles_and_linear_edges() {
             .map(|i| if mask & (1 << i) != 0 { 2. } else { 0. })
             .collect();
         let bands = contour::ContourBuilder::new(2, 2, true)
-            .isobands(&v, &[0.5, 1.5, 3.])
+            .contours(&v, &[0.5, 1.5, 3.])
             .unwrap();
         fixture.push(serde_json::json!({"case":mask,"features":bands.iter().map(|b|b.to_geojson()).collect::<Vec<_>>()}));
         for b in bands {

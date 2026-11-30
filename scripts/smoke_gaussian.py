@@ -57,12 +57,17 @@ def normalize_output(root):
     inverse=Transformer.from_crs(plane,4326,always_xy=True).transform
     def convert_frame(fc,frame,factor):
         bounds=frame['mass_loading_stats']['meteorological_bounds'];domain=box(*bounds)
-        covered=None;covered_ll=None;features=[];max_shift=0.;area_change=0.
+        covered=None;covered_ll=None;original_covered=None;features=[];max_shift=0.;area_change=0.
         for feature in reversed(fc['features']):
             g=shape(feature['geometry'])
             if not g.is_valid:raise ValueError('Raw marching-squares topology invalid')
-            g=transform(forward,g.intersection(domain))
+            g=set_precision(transform(forward,g.intersection(domain)),.00001)
             if g.is_empty:continue
+            if fc.get('geometry_representation')=='cumulative_superlevel_candidates':
+                original=g
+                if original_covered is not None:g=g.difference(original_covered)
+                original_covered=original if original_covered is None else unary_union([original_covered,original])
+                if g.is_empty:continue
             tol=frame['mass_loading_stats']['grid_resolution_m']*factor
             small=g.simplify(tol,preserve_topology=True)
             if covered is not None:small=small.difference(covered)
@@ -96,7 +101,7 @@ def normalize_output(root):
             covered_ll=geographic if covered_ll is None else unary_union([covered_ll,geographic])
             feature=dict(feature,geometry=mapping(geographic));feature['properties']=dict(feature['properties'],inverse_projection_topology_repair_m2=repair_area)
             features.append(feature)
-        fc['features']=list(reversed(features));fc['geometry_validation']=dict(method='GEOS topology-preserving simplification + exclusive bands + wind-domain clip',max_shift_m=max_shift,symmetric_difference_m2=area_change,simplification_tolerance_m=frame['mass_loading_stats']['grid_resolution_m']*factor)
+        fc['features']=list(reversed(features));fc['bands_exclusive']=True;fc['geometry_representation']='exclusive_isobands';fc['geometry_validation']=dict(method='Rust marching-squares superlevels + GEOS difference + topology-preserving simplification + wind-domain clip',max_shift_m=max_shift,symmetric_difference_m2=area_change,simplification_tolerance_m=frame['mass_loading_stats']['grid_resolution_m']*factor)
         if not features and fc['display_state']=='available':fc['display_state']='below_display_threshold'
         frame['display_state']=fc['display_state']
         validate_polygon(fc,frame)
@@ -115,6 +120,7 @@ def normalize_output(root):
                 last_error=error
         else:raise ValueError('No topology-safe polygon simplification: '+str(last_error))
         atomic_json(root/frame['mass_loading_path'],fc)
+    m['scientific_validation_status']=VALIDATION
     atomic_json(root/'manifest.json',m)
 
 def validate_frame(root,m,f):
@@ -129,6 +135,7 @@ def validate_frame(root,m,f):
     if not math.isclose(total,stats['integrated_mass_kg'],abs_tol=1e-5,rel_tol=1e-8):raise ValueError('Raster mass integral mismatch')
     if stats['output_domain_cropped_kg']<0 or not math.isclose(kept-total,stats['output_domain_cropped_kg'],abs_tol=1e-5,rel_tol=1e-8):raise ValueError('Raster crop mass accounting')
     fc=load(root/f['mass_loading_path']);validate_polygon(fc,f)
+    if fc.get('bands_exclusive') is not True or fc.get('geometry_representation')!='exclusive_isobands':raise ValueError('Unprocessed cumulative contour candidates cannot be published')
     if fc.get('display_state')!=f.get('display_state') or f['display_state'] not in ('available','below_display_threshold','no_active_smoke'):raise ValueError('Invalid smoke display state')
     if not fc['features'] and f['display_state']=='available':raise ValueError('Available polygon missing')
     return fc
