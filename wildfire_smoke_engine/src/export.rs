@@ -45,18 +45,29 @@ pub fn restore(path: &Path) -> Result<State> {
 pub fn publish(
     out: &Path,
     run: &str,
-    states: &[State],
+    first: &State,
     input: &Input,
     replayed: bool,
-) -> Result<()> {
-    let first = &states[0];
+) -> Result<usize> {
+    let mut future = first.clone();
+    let last = input
+        .winds
+        .iter()
+        .map(|w| w.frames.last().unwrap().time)
+        .max()
+        .unwrap_or(first.time);
+    let horizon = ((last - first.time) / 3600).clamp(0, 72) as usize;
     let root = out.join("runs").join(run);
     let mut frames = vec![];
-    for (i, s) in states.iter().enumerate() {
+    for i in 0..=horizon {
+        if i > 0 && future.advance(first.time + i as i64 * 3600, input).is_err() {
+            break;
+        }
+        let s = &future;
         let valid = stamp(s.time);
         let name = format!("f{i:03}.geojson");
         // Path vertices are real RK2 coordinates and times; no illustrative splines.
-        let features:Vec<Value>=s.puffs.iter().filter(|p|p.path.len()>1).map(|p|json!({"type":"Feature","geometry":{"type":"LineString","coordinates":p.path.iter().map(|v|vec![v[0],v[1]]).collect::<Vec<_>>()},"properties":{"dataset":"wildfire_smoke_trajectory","event_id":p.event_id,"mass_kg":p.mass_kg,"valid_time_utc":valid,"forecast_hour":i,"point_times_utc":p.path.iter().map(|v|stamp(v[2] as i64)).collect::<Vec<_>>(),"model_status":"experimental","height_approximation":"10m surface wind; no vertical motion"}})).collect();
+        let features:Vec<Value>=s.puffs.iter().filter(|p|p.path.len()>1).step_by(s.puffs.len().div_ceil(128).max(1)).map(|p|json!({"type":"Feature","geometry":{"type":"LineString","coordinates":p.path.iter().map(|v|vec![v[0],v[1]]).collect::<Vec<_>>()},"properties":{"dataset":"wildfire_smoke_trajectory","event_id":p.event_id,"mass_kg":p.mass_kg,"valid_time_utc":valid,"forecast_hour":i,"point_times_utc":p.path.iter().map(|v|stamp(v[2] as i64)).collect::<Vec<_>>(),"model_status":"experimental","height_approximation":"10m surface wind; no vertical motion"}})).collect();
         write(
             &root.join("trajectories").join(&name),
             &json!({"type":"FeatureCollection","features":features}),
@@ -74,7 +85,7 @@ pub fn publish(
     } else {
         "experimental"
     };
-    let meta = json!({"schema_version":1,"active_run_id":run,"reference_time_utc":stamp(first.time),"published_at_utc":stamp(chrono::Utc::now().timestamp()),"scientific_mode":"trajectory_only","concentration_available":false,"status":status,"source_state":input.source_state,"source_count":first.ledger.len(),"active_puffs":first.puffs.len(),"target_hours":72,"available_hours":states.len()-1,"frames":frames,"provider":"NOAA NOMADS","meteorological_model":"GFS 0.25° 10m U/V","engine":"Rust · RK2 surface-wind trajectories","emission_model":"Fuel-specific full_grid_1km_v1","scenario_id":"uniform24h_including_peat_v1","release_duration_seconds":86400,"release_interval_seconds":600,"integration_step_seconds":300,"receptor_height_agl_m":null,"output_grid_resolution_m":null,"mixing_height_source":null,"averaging_period":null,"units":{"mass":"kg","wind":"m/s","trajectory":"WGS84 lon/lat"},"automatic_update_target_minutes":30,"mock":input.mock,"replayed":replayed,"mass_balance":first.balance(),"provenance":input.provenance,"limitations":["Surface-wind trajectory approximation only; not a concentration or health forecast","No vertical meteorology, plume rise, mixing height, deposition or chemical transformation","24h uniform release is an assumed full-grid daily scenario, not measured burning duration","Sources before available wind coverage are unresolved; no current wind substituted for history","Forecast assumes no additional undetected fires; zero active puffs is not proof of clean air"]});
+    let meta = json!({"schema_version":1,"active_run_id":run,"reference_time_utc":stamp(first.time),"published_at_utc":stamp(chrono::Utc::now().timestamp()),"scientific_mode":"trajectory_only","concentration_available":false,"status":status,"source_state":input.source_state,"source_count":first.ledger.len(),"active_puffs":first.puffs.len(),"target_hours":72,"available_hours":frames.len()-1,"trajectory_display":"up to 128 representative puff paths; all mass retained in state","frames":frames,"provider":"NOAA NOMADS","meteorological_model":"GFS 0.25° 10m U/V","engine":"Rust · RK2 surface-wind trajectories","emission_model":"Fuel-specific full_grid_1km_v1","scenario_id":"uniform24h_including_peat_v1","release_duration_seconds":86400,"release_interval_seconds":600,"integration_step_seconds":300,"receptor_height_agl_m":null,"output_grid_resolution_m":null,"mixing_height_source":null,"averaging_period":null,"units":{"mass":"kg","wind":"m/s","trajectory":"WGS84 lon/lat"},"automatic_update_target_minutes":30,"mock":input.mock,"replayed":replayed,"mass_balance":first.balance(),"provenance":input.provenance,"limitations":["Surface-wind trajectory approximation only; not a concentration or health forecast","No vertical meteorology, plume rise, mixing height, deposition or chemical transformation","24h uniform release is an assumed full-grid daily scenario, not measured burning duration","Sources before available wind coverage are unresolved; no current wind substituted for history","Forecast assumes no additional undetected fires; zero active puffs is not proof of clean air"]});
     write(&root.join("metadata.json"), &meta)?;
     write(
         &root.join("diagnostics/mass_balance.json"),
@@ -84,5 +95,6 @@ pub fn publish(
         &root.join("summary.json"),
         &json!({"status":status,"reference_time_utc":stamp(first.time),"source_count":first.ledger.len(),"active_puffs":first.puffs.len(),"concentration_available":false}),
     )?;
-    write(&out.join("manifest.json"), &meta)
+    write(&out.join("manifest.json"), &meta)?;
+    Ok(frames.len())
 }

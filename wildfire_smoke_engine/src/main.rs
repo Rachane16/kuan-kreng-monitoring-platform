@@ -1,7 +1,7 @@
 use anyhow::{ensure, Result};
 use clap::Parser;
 use std::{fs, path::PathBuf};
-use wildfire_smoke_engine::{export, forecast, ingest::Input, state::State};
+use wildfire_smoke_engine::{export, ingest::Input, state::State};
 
 #[derive(Parser)]
 struct Args {
@@ -42,14 +42,13 @@ fn main() -> Result<()> {
     };
     let replayed = now.reconcile(&input)?;
     now.advance(input.reference, &input)?;
-    let states = forecast::frames(&now, &input)?;
     let run = format!("{}-{}", input.reference, &export::hash(&raw)[..12]);
-    export::publish(&a.output, &run, &states, &input, replayed)?;
+    let count = export::publish(&a.output, &run, &now, &input, replayed)?;
     // Publish only a validated NOW checkpoint, after every forecast output succeeds.
     export::save(&a.state, &now)?;
     println!(
         "{}",
-        serde_json::json!({"run_id":run,"frames":states.len(),"sources":now.ledger.len(),"active_puffs":now.puffs.len(),"restored_now_time":now.time,"elapsed_seconds":start.elapsed().as_secs_f64(),"mass_balance":now.balance()})
+        serde_json::json!({"run_id":run,"frames":count,"sources":now.ledger.len(),"active_puffs":now.puffs.len(),"restored_now_time":now.time,"elapsed_seconds":start.elapsed().as_secs_f64(),"mass_balance":now.balance()})
     );
     Ok(())
 }

@@ -59,3 +59,11 @@ pub fn in_domain(winds: &[Wind], lon: f64, lat: f64) -> bool {
             && lat <= *w.latitudes.last().unwrap()
     })
 }
+
+/// A midpoint outside the native domain is a spatial exit, not a temporal gap.
+pub fn exits(winds: &[Wind], lon: f64, lat: f64, time: f64, dt: f64) -> bool {
+    sample(winds, lon, lat, time).is_some_and(|(u, v)| {
+        let (dx, dy) = velocity(lon, lat, u, v);
+        !in_domain(winds, lon + dx * dt / 2., lat + dy * dt / 2.)
+    })
+}

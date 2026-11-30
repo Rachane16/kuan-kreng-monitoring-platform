@@ -1,6 +1,6 @@
 use crate::{
     ingest::{Event, Input},
-    interpolation::{in_domain, step},
+    interpolation::{exits, in_domain, step},
     CONFIG,
 };
 use anyhow::{ensure, Result};
@@ -122,7 +122,9 @@ impl State {
                     } else {
                         self.exported_kg += p.mass_kg;
                     }
-                } else if !in_domain(&input.winds, p.lon, p.lat) {
+                } else if !in_domain(&input.winds, p.lon, p.lat)
+                    || exits(&input.winds, p.lon, p.lat, self.time as f64, dt)
+                {
                     self.exported_kg += p.mass_kg;
                 } else {
                     anyhow::bail!(
@@ -159,6 +161,9 @@ impl State {
                             } else {
                                 self.exported_kg += mass;
                             }
+                        } else if exits(&input.winds, l.event.lon, l.event.lat, t, end as f64 - t) {
+                            l.released_kg += mass;
+                            self.exported_kg += mass;
                         } else {
                             l.unresolved_kg += mass;
                         }
@@ -166,6 +171,10 @@ impl State {
                     }
                 }
             }
+            ensure!(
+                self.puffs.len() <= 100_000,
+                "puff compute budget exceeded; retaining last good run"
+            );
             self.time = end;
         }
         self.verify()

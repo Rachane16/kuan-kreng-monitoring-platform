@@ -1,0 +1,102 @@
+name: Advance verified smoke state
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, codex/smoke-phase2]
+    paths: ['wildfire_smoke_engine/**', 'scripts/smoke_pipeline.py', '.github/workflows/smoke.yml']
+# Schedule is enabled after the two-run durable-state acceptance check.
+concurrency:
+  group: kuan-kreng-platform-pages
+  cancel-in-progress: false
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/smoke-phase2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Restore durable state (not Actions cache)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name == 'main' && 'codex/smoke-state' || 'codex/smoke-state-preview' }}
+          path: .smoke-state-checkout
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wildfire_smoke_engine
+      - run: python -m pip install shapely==2.1.2 pyproj==3.7.2
+      - name: Build locked engine
+        run: cargo build --release --locked --manifest-path wildfire_smoke_engine/Cargo.toml
+      - name: Advance NOW and validate separate forecast
+        id: compute
+        continue-on-error: true
+        run: |
+          python scripts/smoke_pipeline.py --durable .smoke-state-checkout/runtime
+      - name: Preserve last good state on failure
+        if: steps.compute.outcome != 'success'
+        run: |
+          echo '::warning::Smoke compute failed. Existing smoke manifest/checkpoint and all Phase 1 workflows remain untouched.'
+          exit 1
+      - name: Commit durable NOW checkpoint before publication
+        working-directory: .smoke-state-checkout
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add runtime
+          if ! git diff --cached --quiet; then
+            git commit -m 'Checkpoint verified smoke NOW state'
+            git push origin HEAD
+          fi
+      - name: Publish validated immutable run
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add web/data/smoke/
+          if ! git diff --cached --quiet; then
+            git commit -m 'Publish verified smoke trajectories'
+            git push origin HEAD:${{ github.ref_name }}
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-real-run-evidence
+          path: .smoke-state-checkout/runtime/last_success.json
+          retention-days: 14
+      - name: Configure Pages
+        if: github.ref_name == 'main'
+        uses: actions/configure-pages@v5
+      - name: Upload platform
+        if: github.ref_name == 'main'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: web
+      - name: Wait for artifact metadata
+        if: github.ref_name == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, os, time, urllib.request
+          url=f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}/artifacts"
+          for attempt in range(8):
+              req=urllib.request.Request(url,headers={'Authorization':f"Bearer {os.environ['GH_TOKEN']}", 'Accept':'application/vnd.github+json'})
+              with urllib.request.urlopen(req, timeout=25) as response:
+                  artifacts=json.load(response)['artifacts']
+              if any(a['name']=='github-pages' and not a['expired'] for a in artifacts):
+                  time.sleep(15)
+                  break
+              time.sleep(5)
+          else:
+              raise RuntimeError('Pages artifact metadata not available')
+          PY
+      - name: Deploy platform
+        if: github.ref_name == 'main'
+        uses: actions/deploy-pages@v4
