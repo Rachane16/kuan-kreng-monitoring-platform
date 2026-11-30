@@ -25,7 +25,7 @@ def timestamp(s):
 
 
 def load(p):
-    return json.loads(p.read_text(encoding='utf-8'))
+    return json.loads(gzip.decompress(p.read_bytes())) if p.suffix == '.gz' else json.loads(p.read_text(encoding='utf-8'))
 
 
 def atomic_json(p, obj):
@@ -182,6 +182,20 @@ def run(data, durable, engine, reference, code_sha):
         staged_bytes=sum(p.stat().st_size for p in (tmp/'output').rglob('*') if p.is_file())
         if staged_bytes > 20*1024*1024:
             raise ValueError('Smoke output exceeds 20 MiB per-run budget; keep last good run')
+        # Compress each lazy-load frame independently. Never commit changing rasters/GRIB.
+        for f in m['frames']:
+            for key in ['concentration_path', 'trajectory_path']:
+                path=tmp/'output'/f[key]
+                path.with_suffix(path.suffix+'.gz').write_bytes(gzip.compress(path.read_bytes(),mtime=0))
+                path.unlink()
+                f[key]+='.gz'
+        m['wind_path']=f"runs/{m['active_run_id']}/wind.json.gz"
+        wind_path=tmp/'output'/f"runs/{m['active_run_id']}/wind.json"
+        wind_path.with_suffix('.json.gz').write_bytes(gzip.compress(wind_path.read_bytes(),mtime=0))
+        wind_path.unlink()
+        atomic_json(tmp/'output'/f"runs/{m['active_run_id']}/metadata.json",m)
+        atomic_json(tmp/'output'/'manifest.json',m)
+        validate_output(tmp/'output')
         atomic_json(tmp/'output'/f"runs/{m['active_run_id']}/hotspots.geojson", hotspots)
         output = data/'smoke'
         output.mkdir(parents=True, exist_ok=True)
