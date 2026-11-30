@@ -118,7 +118,8 @@ def prepare(data, durable, reference, code_sha):
         if old['id'].split(':')[0] in complete_days and old['id'] not in current_ids:
             events.append(dict(old, mass_kg=0))
     source_state = 'ok' if states and all(s == 'ok' for s in states) else 'partial'
-    payload = dict(schema_version=1, reference=reference, mock=False, source_state=source_state,
+    from smoke_gaussian import PARAMETERS
+    payload = dict(schema_version=1, reference=reference, mock=False, source_state=source_state,dispersion=PARAMETERS,
                    events=events, winds=archives, provenance=dict(
                        code_sha=code_sha,
                        air_commit=manifest['sources']['air']['commit_sha'],
@@ -134,14 +135,25 @@ def prepare(data, durable, reference, code_sha):
 
 def validate_output(root):
     m = load(root / 'manifest.json')
-    if m['schema_version'] != 1 or m['mock'] or m['scientific_mode'] != 'trajectory_only' or m['concentration_available']:
+    if m['schema_version'] != 1 or m['mock'] or m['scientific_mode'] not in ('trajectory_only','horizontal_gaussian_puff') or m['concentration_available']:
         raise ValueError('Invalid production scientific mode')
+    gaussian=m['scientific_mode']=='horizontal_gaussian_puff'
+    if gaussian:
+        from smoke_gaussian import VALIDATION
+        if not m.get('mass_loading_available') or m.get('scientific_validation_status')!=VALIDATION or m.get('units',{}).get('mass_loading')!='kg/km2':raise ValueError('Unvalidated Gaussian metadata')
+    elif m.get('mass_loading_available'):raise ValueError('Trajectory is not mass loading')
     base = timestamp(m['reference_time_utc'])
     if not 1 <= len(m['frames']) <= 73:
         raise ValueError('Invalid forecast length')
     for i, f in enumerate(m['frames']):
         if f['forecast_hour'] != i or timestamp(f['valid_time_utc']) != base + i*3600:
             raise ValueError('Frame time mismatch')
+        if gaussian:
+            from smoke_gaussian import validate_frame
+            for key,folder,ext in [('mass_loading_path','mass_loading','geojson'),('raster_path','raster','json')]:
+                expected=f"runs/{m['active_run_id']}/{folder}/f{i:03}.{ext}"
+                if f.get(key,'').removesuffix('.gz')!=expected:raise ValueError('Gaussian path crosses run')
+            validate_frame(root,m,f)
         for key in ['concentration_path', 'trajectory_path']:
             p = root / f[key]
             if not p.resolve().is_relative_to(root.resolve()):
@@ -179,14 +191,13 @@ def run(data, durable, engine, reference, code_sha):
             shutil.copy2(durable/'state.bin', tmp/'state.bin')
             shutil.copy2(durable/'state.json', tmp/'state.json')
         subprocess.run([str(engine.resolve()), '--input', str(tmp/'input.json'), '--state', str(tmp/'state.bin'), '--output', str(tmp/'output')], check=True)
+        from smoke_gaussian import normalize_output
+        normalize_output(tmp/'output')
         m = validate_output(tmp/'output')
         atomic_json(tmp/'output'/f"runs/{m['active_run_id']}/wind.json",load(data/'air/wind_gfs.json'))
-        staged_bytes=sum(p.stat().st_size for p in (tmp/'output').rglob('*') if p.is_file())
-        if staged_bytes > 20*1024*1024:
-            raise ValueError('Smoke output exceeds 20 MiB per-run budget; keep last good run')
         # Compress each lazy-load frame independently. Never commit changing rasters/GRIB.
         for f in m['frames']:
-            for key in ['concentration_path', 'trajectory_path']:
+            for key in ['concentration_path', 'trajectory_path']+(['mass_loading_path','raster_path'] if m.get('mass_loading_available') else []):
                 path=tmp/'output'/f[key]
                 path.with_suffix(path.suffix+'.gz').write_bytes(gzip.compress(path.read_bytes(),mtime=0))
                 path.unlink()
@@ -198,6 +209,7 @@ def run(data, durable, engine, reference, code_sha):
         atomic_json(tmp/'output'/f"runs/{m['active_run_id']}/metadata.json",m)
         atomic_json(tmp/'output'/'manifest.json',m)
         validate_output(tmp/'output')
+        if sum(p.stat().st_size for p in (tmp/'output').rglob('*') if p.is_file())>40*1024*1024:raise ValueError('Compressed smoke run exceeds 40 MiB; keep last good snapshot')
         atomic_json(tmp/'output'/f"runs/{m['active_run_id']}/hotspots.geojson", hotspots)
         output = data/'smoke'
         output.mkdir(parents=True, exist_ok=True)

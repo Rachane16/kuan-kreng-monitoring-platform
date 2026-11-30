@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, codex/smoke-phase2]
-    paths: ['wildfire_smoke_engine/**', 'scripts/smoke_pipeline.py', '.github/workflows/smoke.yml']
+    paths: ['wildfire_smoke_engine/**', 'scripts/smoke_pipeline.py', 'scripts/smoke_gaussian.py', '.github/workflows/smoke.yml']
   schedule:
     # Enabled after two successful preview runs restored durable Git checkpoints.
     - cron: '25,55 * * * *'

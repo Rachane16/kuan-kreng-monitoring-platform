@@ -26,7 +26,7 @@ pub fn save(path: &Path, state: &State) -> Result<()> {
     fs::write(path.with_extension("pending"), &bytes)?;
     write(
         &path.with_extension("json"),
-        &json!({"schema_version":2,"sha256":hash(&bytes),"config":crate::CONFIG,"time":state.time,"mock":state.mock}),
+        &json!({"schema_version":3,"sha256":hash(&bytes),"config":crate::CONFIG,"time":state.time,"mock":state.mock,"dispersion":state.dispersion}),
     )?;
     if path.exists() {
         fs::remove_file(path)?;
@@ -38,9 +38,19 @@ pub fn restore(path: &Path) -> Result<State> {
     let bytes = fs::read(path)?;
     let meta: Value = serde_json::from_slice(&fs::read(path.with_extension("json"))?)?;
     ensure!(meta["sha256"] == hash(&bytes), "checkpoint checksum");
-    let s: State = if meta["schema_version"] == 2 {
+    let s: State = if meta["schema_version"] == 3 {
         bincode::deserialize(&bytes)?
     } else {
+        #[allow(dead_code)]
+        #[derive(serde::Deserialize)]
+        struct OldPuff {
+            event_id: String,
+            mass_kg: f64,
+            lon: f64,
+            lat: f64,
+            released: i64,
+            path: Vec<[f64; 3]>,
+        }
         #[derive(serde::Deserialize)]
         struct Legacy {
             schema_version: u32,
@@ -49,9 +59,41 @@ pub fn restore(path: &Path) -> Result<State> {
             origin: i64,
             time: i64,
             ledger: std::collections::BTreeMap<String, crate::state::Ledger>,
-            puffs: Vec<crate::state::Puff>,
+            puffs: Vec<OldPuff>,
             exported_kg: f64,
         }
+        #[derive(serde::Deserialize)]
+        struct V2 {
+            schema_version: u32,
+            config: String,
+            mock: bool,
+            origin: i64,
+            time: i64,
+            ledger: std::collections::BTreeMap<String, crate::state::Ledger>,
+            puffs: Vec<OldPuff>,
+            exported_kg: f64,
+            sealed: std::collections::BTreeMap<String, crate::state::Ledger>,
+            base_exported_kg: f64,
+        }
+        if meta["schema_version"] == 2 {
+            let old: V2 = bincode::deserialize(&bytes)?;
+            // No guess about past diffusion or distance: nonempty state must replay.
+            ensure!(
+                old.schema_version == 2
+                    && old.config.starts_with("surface-rk2-v2;")
+                    && old.puffs.is_empty(),
+                "nonempty v2 checkpoint needs historical replay; original state retained"
+            );
+            let mut s = State::new(old.time, old.mock);
+            s.origin = old.origin;
+            s.ledger = old.ledger;
+            s.sealed = old.sealed;
+            s.exported_kg = old.exported_kg;
+            s.base_exported_kg = old.base_exported_kg;
+            s.verify()?;
+            return Ok(s);
+        }
+        ensure!(meta["schema_version"] == 1, "unknown checkpoint schema");
         let old: Legacy = bincode::deserialize(&bytes)?;
         ensure!(
             old.schema_version == 1
@@ -64,6 +106,10 @@ pub fn restore(path: &Path) -> Result<State> {
         );
         State::new(old.time, old.mock)
     };
+    ensure!(
+        s.config == crate::CONFIG && s.schema_version == 3,
+        "checkpoint configuration mismatch"
+    );
     s.verify()?;
     Ok(s)
 }
@@ -99,7 +145,21 @@ pub fn publish(
         )?;
         let empty = json!({"type":"FeatureCollection","features":[],"concentration_available":false,"reason":"trajectory_only; vertical dispersion not validated"});
         write(&root.join("forecast").join(&name), &empty)?;
-        frames.push(json!({"valid_time_utc":valid,"forecast_hour":i,"concentration_path":format!("runs/{run}/forecast/{name}"),"trajectory_path":format!("runs/{run}/trajectories/{name}"),"active_puffs":s.puffs.len(),"mass_balance":s.balance()}));
+        let mut frame = json!({"valid_time_utc":valid,"forecast_hour":i,"concentration_path":format!("runs/{run}/forecast/{name}"),"trajectory_path":format!("runs/{run}/trajectories/{name}"),"active_puffs":s.puffs.len(),"mass_balance":s.balance()});
+        if s.dispersion.enabled() {
+            let raster = crate::dispersion::Raster::build(s, input)?;
+            let polygons = raster.polygons(&valid, i)?;
+            write(&root.join("mass_loading").join(&name), &polygons)?;
+            write(
+                &root.join("raster").join(format!("f{i:03}.json")),
+                &raster.json(),
+            )?;
+            frame["mass_loading_path"] = json!(format!("runs/{run}/mass_loading/{name}"));
+            frame["raster_path"] = json!(format!("runs/{run}/raster/f{i:03}.json"));
+            frame["mass_loading_stats"] = raster.diagnostics;
+            frame["display_state"] = polygons["display_state"].clone();
+        }
+        frames.push(frame);
     }
     let status = if input.source_state != "ok" || first.entries().any(|l| l.unresolved_kg > 0.) {
         "partial"
@@ -111,6 +171,23 @@ pub fn publish(
         "experimental"
     };
     let meta = json!({"schema_version":1,"active_run_id":run,"reference_time_utc":stamp(first.time),"published_at_utc":stamp(chrono::Utc::now().timestamp()),"scientific_mode":"trajectory_only","concentration_available":false,"status":status,"source_state":input.source_state,"source_count":first.entries().filter(|l|l.event.mass_kg>0.).count(),"active_puffs":first.puffs.len(),"target_hours":72,"available_hours":frames.len()-1,"trajectory_display":"up to 128 representative puff paths; all mass retained in state","frames":frames,"wind_path":format!("runs/{run}/wind.json"),"provider":"NOAA NOMADS","meteorological_model":"GFS 0.25° 10m U/V","engine":"Rust · RK2 surface-wind trajectories","emission_model":"Fuel-specific full_grid_1km_v1","scenario_id":"uniform24h_including_peat_v1","release_duration_seconds":86400,"release_interval_seconds":600,"integration_step_seconds":300,"receptor_height_agl_m":null,"output_grid_resolution_m":null,"mixing_height_source":null,"averaging_period":null,"units":{"mass":"kg","wind":"m/s","trajectory":"WGS84 lon/lat"},"automatic_update_target_minutes":30,"mock":input.mock,"replayed":replayed,"mass_balance":first.balance(),"provenance":input.provenance,"limitations":["Surface-wind trajectory approximation only; not a concentration or health forecast","No vertical meteorology, plume rise, mixing height, deposition or chemical transformation","24h uniform release is an assumed full-grid daily scenario, not measured burning duration","Sources before available wind coverage are unresolved; no current wind substituted for history","Forecast assumes no additional undetected fires; zero active puffs is not proof of clean air"]});
+    let mut meta = meta;
+    let d = &first.dispersion;
+    meta["scientific_mode"] = json!(d.mode);
+    meta["trajectory_available"] = json!(true);
+    meta["mass_loading_available"] = json!(d.enabled());
+    meta["scientific_validation_status"] =
+        json!("numerically_verified_experimental_not_observationally_validated");
+    meta["dispersion_parameterization"] = json!({"configuration":d,"initial_sigma_m":d.initial_sigma(),"initial_sigma_basis":"variance of uniform 1km square, approximated as Gaussian","coefficient_basis":"experimental constant scenario; not calibrated or NOAA-validated","axes":"fixed output-plane x/y, not wind-aligned","growth":"sigma^2 = sigma0^2 + 2 K age","deposition":"none; mass-conserving baseline"});
+    meta["threshold_configuration"] = json!({"quantity":"vertically_integrated_pm25_mass_loading","unit":"kg/km2","lower_bounds":crate::dispersion::THRESHOLDS,"basis":"experimental logarithmic display levels, sensitivity-tested; not health categories"});
+    meta["meteorological_coverage"] = json!({"height_m":10,"vertical_transport":false,"bounds":[input.winds[0].longitudes[0],input.winds[0].latitudes[0],input.winds[0].longitudes.last(),input.winds[0].latitudes.last()],"domain_exit_accounting":"whole-puff center-exit export; Gaussian tail crop recorded separately"});
+    meta["concentration_gate"] = json!({"available":false,"reason":"upstream GFS vertical fields exist but ingestion, BLH/stability/Kz/injection-height and vertical transport have not been validated","required":["same-event dynamic BLH","atmospheric stability and Kz","injection height","vertical transport","2m receptor normalization"]});
+    if d.enabled() {
+        meta["units"]["mass_loading"] = json!("kg/km2");
+        meta["output_grid_resolution_m"] = json!(d.grid_m);
+        meta["engine"] = json!("Rust · RK2 + horizontal Gaussian cell-area means");
+        meta["limitations"]=json!(["Experimental vertically integrated PM2.5 mass loading; not surface concentration, AQI or health forecast","Constant Kx/Ky scenario, fixed planar axes; not calibrated with turbulence observations","No vertical transport, plume rise, BLH, deposition or chemical transformation","Uniform 24h full-grid daily release is an assumption, not observed burned area/duration","All active puff mass used; Gaussian cutoff, NoData crop and center-exit domain export are separate diagnostics","Forecast assumes no additional undetected fires; no active puffs is not proof of clean air"]);
+    }
     write(&root.join("metadata.json"), &meta)?;
     write(
         &root.join("diagnostics/mass_balance.json"),

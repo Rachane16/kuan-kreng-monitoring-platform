@@ -10,6 +10,28 @@ pub fn velocity(lon: f64, lat: f64, u: f64, v: f64) -> (f64, f64) {
     ((u / (n * phi.cos())).to_degrees(), (v / m).to_degrees())
 }
 
+/// Spherical Lambert azimuthal equal-area regional output plane. Transport stays WGS84.
+pub fn project(lon: f64, lat: f64) -> (f64, f64) {
+    let (p, l) = (lat.to_radians(), (lon - 100.).to_radians());
+    let p0 = 8_f64.to_radians();
+    let k = (2. / (1. + p0.sin() * p.sin() + p0.cos() * p.cos() * l.cos())).sqrt() * 6_371_008.8;
+    (
+        k * p.cos() * l.sin(),
+        k * (p0.cos() * p.sin() - p0.sin() * p.cos() * l.cos()),
+    )
+}
+pub fn unproject(x: f64, y: f64) -> (f64, f64) {
+    let rho = x.hypot(y);
+    if rho < 1e-9 {
+        return (100., 8.);
+    }
+    let c = 2. * (rho / (2. * 6_371_008.8)).asin();
+    let p0 = 8_f64.to_radians();
+    let p = (c.cos() * p0.sin() + y * c.sin() * p0.cos() / rho).asin();
+    let l = (x * c.sin()).atan2(rho * p0.cos() * c.cos() - y * p0.sin() * c.sin());
+    (100. + l.to_degrees(), p.to_degrees())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -18,7 +18,7 @@ import time
 from smoke_pipeline import adapt_events, adapt_wind, atomic_json, load, timestamp, validate_output
 
 BUCKET = 'https://noaa-gfs-bdp-pds.s3.amazonaws.com'
-BOUNDS = (98., 5., 103., 11.)
+BOUNDS = (95., 3., 108., 14.)
 # Native hourly GFS output exists through lead 120. Every episode stays below it.
 EPISODES = {
     'august-13-16': ('2026-08-12', '2026-08-13', '2026-08-16', '2026-08-15'),
@@ -83,7 +83,7 @@ def decode(path, run, lead):
                 ys = np.where((lat>=BOUNDS[1]) & (lat<=BOUNDS[3]))[0]
                 xs = np.where((lon>=BOUNDS[0]) & (lon<=BOUNDS[2]))[0]
                 ys = ys[np.argsort(lat[ys])]
-                if len(ys)!=25 or len(xs)!=21:
+                if len(ys)!=int((BOUNDS[3]-BOUNDS[1])*4)+1 or len(xs)!=int((BOUNDS[2]-BOUNDS[0])*4)+1:
                     raise ValueError('Incomplete regional wind coverage')
                 current_axes = (lat[ys].tolist(), lon[xs].tolist())
                 if axes is not None and axes != current_axes:
@@ -105,7 +105,7 @@ def download_wind(run, last, cache, existing=None):
     import requests
     if existing and existing.exists():
         w=load(existing)
-        if w['model_run_time']==iso(run) and len(w['frames'])==last+1 and w.get('archive_verified'):
+        if w['model_run_time']==iso(run) and len(w['frames'])==last+1 and w.get('archive_verified') and w.get('bounds')==list(BOUNDS):
             return w
     cache.mkdir(parents=True,exist_ok=True)
     session=requests.Session()
@@ -114,7 +114,7 @@ def download_wind(run, last, cache, existing=None):
     for lead in range(last+1):
         url=field_url(run,lead)
         cached=cache/f'f{lead:03d}.json'
-        if cached.exists():
+        if cached.exists() and load(cached).get('bounds')==list(BOUNDS):
             saved=load(cached); frame=saved['frame'];current_axes=tuple(saved['axes'])
         else:
             for attempt in range(4):
@@ -136,7 +136,7 @@ def download_wind(run, last, cache, existing=None):
                     frame,current_axes=decode(path,run,lead)
                     path.unlink()
                     frame.update(source_url=url,byte_range=f'{start}-{end}',raw_subset_sha256=hashlib.sha256(raw).hexdigest())
-                    atomic_json(cached,dict(frame=frame,axes=current_axes))
+                    atomic_json(cached,dict(frame=frame,axes=current_axes,bounds=list(BOUNDS)))
                     break
                 except (requests.RequestException,ValueError):
                     if attempt==3:raise
@@ -159,6 +159,7 @@ def download_wind(run, last, cache, existing=None):
 
 
 def reconstruct(case, data, engine, cache):
+    from smoke_gaussian import PARAMETERS,normalize_output,run_engine
     model_date,first,last,preferred=EPISODES[case]
     run=timestamp(model_date+'T00:00:00Z')
     reference=timestamp(first+'T12:00:00Z')
@@ -181,7 +182,7 @@ def reconstruct(case, data, engine, cache):
                                  grid_count=day['by_source']['ALL']['grid_count'],data_state=day['data_state'],
                                  valid_time_utc=date+'T12:00:00Z'))
     if not events or not days:raise ValueError('No real fire events in selected historical episode')
-    payload=dict(schema_version=1,reference=reference,mock=False,source_state='ok' if model_date>=index['dates'][0] and all(d['data_state']=='ok' for d in days) else 'partial',
+    payload=dict(schema_version=1,reference=reference,mock=False,dispersion=PARAMETERS,source_state='ok' if model_date>=index['dates'][0] and all(d['data_state']=='ok' for d in days) else 'partial',
                  events=events,winds=[adapt_wind(wind)],provenance=dict(
                      code_sha=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),
                      fire_commit=hub['sources']['fire']['commit_sha'],air_commit=None,
@@ -192,10 +193,11 @@ def reconstruct(case, data, engine, cache):
                      forecast_skill_evaluation=False))
     with tempfile.TemporaryDirectory(prefix='hindcast-',dir=data.parent.parent) as temporary:
         tmp=Path(temporary);atomic_json(tmp/'input.json',payload)
-        subprocess.run([str(engine.resolve()),'--input',str(tmp/'input.json'),'--state',str(tmp/'isolated-state.bin'),'--output',str(tmp/'result')],check=True)
+        measured=run_engine([str(engine.resolve()),'--input',str(tmp/'input.json'),'--state',str(tmp/'isolated-state.bin'),'--output',str(tmp/'result')])
+        normalize_output(tmp/'result')
         m=validate_output(tmp/'result')
         if len(m['frames'])!=73:raise ValueError('Historical episode must have complete 72-hour coverage')
-        m.update(historical=True,case_id=case,time_basis='retrospective_reconstruction',
+        m.update(historical=True,case_id=case,time_basis='retrospective_reconstruction',runtime_measurement=measured,
                  provider=wind['provider'],meteorological_model='GFS 0.25° · 10m · archived forecast',
                  title=f'{first} – {last}',fire_dates=days,preferred_time_utc=preferred+'T12:00:00Z',
                  source_count=len(events),observations_count=len(hotspots),
@@ -204,24 +206,26 @@ def reconstruct(case, data, engine, cache):
                  limitations=[
                      'Historical reconstruction using actual archived GFS forecast fields, not wind observations or a real-time forecast',
                      'Includes real FIRMS sources acquired after the reconstruction reference time; hindsight input, not forecast skill',
-                     '10m surface-wind approximation only; no vertical motion, Gaussian concentration, AQI or health classification',
+                     'Experimental horizontal Gaussian column mass loading; not surface concentration, AQI or health classification; no vertical motion',
+                     'Constant Kx=Ky=25 m2/s experimental scenario, source sigma=1000/sqrt(12)m, rectangular 4-sigma cutoff; not observationally calibrated',
                      'Full-grid daily fuel scenario and uniform 24h release are assumptions, not observed burned area or burning duration',
                      'Puff mass exiting the native wind domain is recorded as exported; no current wind substituted for historical gaps'])
         run_dir=tmp/'result'/f"runs/{m['active_run_id']}"
+        atomic_json(run_dir/'scenario.json',{k:v for k,v in payload.items() if k!='winds'})
         atomic_json(run_dir/'hotspots.geojson',dict(type='FeatureCollection',features=hotspots))
         visible_wind=dict(wind,frames=[f for f in wind['frames'] if reference<=timestamp(f['valid_time'])<=end],
                           window_start_utc=iso(reference),window_end_utc=iso(end))
         atomic_json(run_dir/'wind.json',visible_wind)
         for frame in m['frames']:
             frame['observed_sources_count']=sum(e['start']<=timestamp(frame['valid_time_utc']) for e in events)
-            for key in ['concentration_path','trajectory_path']:
+            for key in ['concentration_path','trajectory_path']+(['mass_loading_path','raster_path'] if m.get('mass_loading_available') else []):
                 p=tmp/'result'/frame[key];p.with_suffix(p.suffix+'.gz').write_bytes(gzip.compress(p.read_bytes(),mtime=0));p.unlink();frame[key]+='.gz'
         p=run_dir/'wind.json';p.with_suffix('.json.gz').write_bytes(gzip.compress(p.read_bytes(),mtime=0));p.unlink()
         m['wind_path']=f"runs/{m['active_run_id']}/wind.json.gz"
         atomic_json(run_dir/'metadata.json',m);atomic_json(tmp/'result'/'manifest.json',m)
         validate_output(tmp/'result')
         public_bytes=sum(p.stat().st_size for p in (tmp/'result').rglob('*') if p.is_file())
-        if public_bytes>5*1024*1024:raise ValueError('Historical episode exceeds compressed 5 MiB budget')
+        if public_bytes>40*1024*1024:raise ValueError('Historical episode exceeds compressed 40 MiB budget')
         output.mkdir(parents=True,exist_ok=True)
         target=output/f"runs/{m['active_run_id']}"
         if not target.exists():shutil.copytree(run_dir,target)

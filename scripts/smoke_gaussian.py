@@ -1,0 +1,105 @@
+"""Independent numerical/GEOS publication gates for experimental column mass loading."""
+from __future__ import annotations
+import math
+from pathlib import Path
+from smoke_pipeline import load, atomic_json
+
+PARAMETERS=dict(mode='horizontal_gaussian_puff',kx_m2_s=25.,ky_m2_s=25.,source_width_m=1000.,grid_m=1000.,cutoff_sigma=4.)
+THRESHOLDS=[.01,.1,1.,10.,100.,1000.]
+VALIDATION='numerically_verified_experimental_not_observationally_validated'
+
+def run_engine(command):
+    import subprocess,time,psutil
+    start=time.perf_counter();peak=0
+    process=subprocess.Popen(command,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+    observed=psutil.Process(process.pid)
+    while process.poll() is None:
+        try:peak=max(peak,observed.memory_info().rss)
+        except psutil.NoSuchProcess:pass
+        time.sleep(.05)
+    stdout,stderr=process.communicate()
+    if process.returncode:raise RuntimeError(f'Engine failed: {stderr[-5000:]}')
+    if stdout:print(stdout.strip(),flush=True)
+    return dict(engine_elapsed_seconds=time.perf_counter()-start,peak_rss_bytes=peak,measurement='psutil sampled process RSS every 50ms; excludes Python postprocessing',exit_code=process.returncode)
+
+def validate_polygon(fc,frame):
+    from shapely.geometry import shape
+    from shapely.ops import unary_union
+    if fc.get('type')!='FeatureCollection' or not isinstance(fc.get('features'),list):raise ValueError('Invalid mass-loading GeoJSON')
+    shapes=[]
+    for feature in fc['features']:
+        p=feature['properties'];band=p['mass_loading_band']
+        if type(band) is not int or not 1<=band<=len(THRESHOLDS):raise ValueError('Invalid mass-loading band')
+        upper=THRESHOLDS[band] if band<len(THRESHOLDS) else None
+        if p.get('unit')!='kg/km2' or p.get('quantity')!='vertically_integrated_pm25_mass_loading' or p['mass_loading_lower_kg_km2']!=THRESHOLDS[band-1] or p['mass_loading_upper_kg_km2']!=upper:raise ValueError('Wrong mass-loading quantity/units/threshold')
+        if p['valid_time_utc']!=frame['valid_time_utc'] or p['forecast_hour']!=frame['forecast_hour']:raise ValueError('Mass-loading time mismatch')
+        geom=shape(feature['geometry'])
+        if geom.geom_type not in ('Polygon','MultiPolygon') or geom.is_empty or not geom.is_valid or not all(math.isfinite(v) for v in geom.bounds):raise ValueError('Invalid smoke polygon topology')
+        if not (-180<=geom.bounds[0]<=geom.bounds[2]<=180 and -90<=geom.bounds[1]<=geom.bounds[3]<=90):raise ValueError('Invalid WGS84 polygon')
+        shapes.append(geom)
+    if shapes and sum(g.area for g in shapes)-unary_union(shapes).area>max(1e-12,sum(g.area for g in shapes)*1e-8):raise ValueError('Overlapping mass-loading bands')
+    return shapes
+
+def normalize_output(root):
+    """Clip to actual wind domain; topology-preserving 0.05-cell simplification.
+
+    Process high to low bands and remove their union from lower bands, retaining
+    exclusive intervals. Reject material area/extent changes; never buffer paths.
+    """
+    m=load(root/'manifest.json')
+    if not m.get('mass_loading_available'):return
+    from pyproj import Transformer
+    from shapely.geometry import shape,mapping,box,MultiPolygon
+    from shapely.ops import transform,unary_union
+    plane='+proj=laea +lat_0=8 +lon_0=100 +R=6371008.8 +units=m +no_defs'
+    forward=Transformer.from_crs(4326,plane,always_xy=True).transform
+    inverse=Transformer.from_crs(plane,4326,always_xy=True).transform
+    for frame in m['frames']:
+        fc=load(root/frame['mass_loading_path']);bounds=frame['mass_loading_stats']['meteorological_bounds'];domain=box(*bounds)
+        covered=None;covered_ll=None;features=[];max_shift=0.;area_change=0.
+        for feature in reversed(fc['features']):
+            g=shape(feature['geometry'])
+            if not g.is_valid:raise ValueError('Raw marching-squares topology invalid')
+            g=transform(forward,g.intersection(domain))
+            if g.is_empty:continue
+            tol=frame['mass_loading_stats']['grid_resolution_m']*.05
+            small=g.simplify(tol,preserve_topology=True)
+            if covered is not None:small=small.difference(covered)
+            if small.is_empty:continue
+            shift=g.hausdorff_distance(small)
+            change=g.symmetric_difference(small).area
+            if shift>tol*2+1e-6 or change>max(g.area*.05,tol*tol):raise ValueError('Material polygon simplification error')
+            max_shift=max(max_shift,shift);area_change+=change
+            if small.geom_type=='Polygon':small=MultiPolygon([small])
+            if small.geom_type!='MultiPolygon' or not small.is_valid:raise ValueError('Simplified topology invalid')
+            covered=small if covered is None else unary_union([covered,small])
+            geographic=transform(inverse,small)
+            # Nonlinear inverse projection can give independently segmented shared
+            # edges tiny slivers. Enforce exclusive intervals in final CRS too.
+            if covered_ll is not None:geographic=geographic.difference(covered_ll)
+            if geographic.is_empty:continue
+            if geographic.geom_type=='Polygon':geographic=MultiPolygon([geographic])
+            if geographic.geom_type!='MultiPolygon' or not geographic.is_valid:raise ValueError('Final WGS84 topology invalid')
+            covered_ll=geographic if covered_ll is None else unary_union([covered_ll,geographic])
+            features.append(dict(feature,geometry=mapping(geographic)))
+        fc['features']=list(reversed(features));fc['geometry_validation']=dict(method='GEOS topology-preserving simplification + exclusive bands + wind-domain clip',max_shift_m=max_shift,symmetric_difference_m2=area_change)
+        if not features and fc['display_state']=='available':fc['display_state']='below_display_threshold'
+        frame['display_state']=fc['display_state']
+        validate_polygon(fc,frame);atomic_json(root/frame['mass_loading_path'],fc)
+    atomic_json(root/'manifest.json',m)
+
+def validate_frame(root,m,f):
+    stats=f['mass_loading_stats'];p=m['dispersion_parameterization']['configuration']
+    if stats['puffs_used']!=f['active_puffs']:raise ValueError('Gaussian must use every active puff')
+    mass=f['mass_balance']['airborne_kg'];kept=mass*math.erf(p['cutoff_sigma']/math.sqrt(2))**2
+    if not math.isclose(stats['airborne_mass_kg'],mass,abs_tol=1e-6,rel_tol=1e-8) or not math.isclose(stats['gaussian_truncation_kg'],mass-kept,abs_tol=1e-6):raise ValueError('Gaussian cutoff mass mismatch')
+    r=load(root/f['raster_path']);ny,nx=r['shape'];values=r['values'];grid=r['grid_resolution_m']
+    if r.get('unit')!='kg/km2' or r.get('quantity')!='vertically_integrated_pm25_mass_loading' or len(values)!=nx*ny or nx*ny>1_500_000 or grid not in (500,1000,2000):raise ValueError('Invalid mass-loading raster')
+    if any(v is not None and (not isinstance(v,(int,float)) or not math.isfinite(v) or v<0) for v in values):raise ValueError('Invalid raster value')
+    total=math.fsum(v for v in values if v is not None)*grid*grid/1e6
+    if not math.isclose(total,stats['integrated_mass_kg'],abs_tol=1e-5,rel_tol=1e-8):raise ValueError('Raster mass integral mismatch')
+    if stats['output_domain_cropped_kg']<0 or not math.isclose(kept-total,stats['output_domain_cropped_kg'],abs_tol=1e-5,rel_tol=1e-8):raise ValueError('Raster crop mass accounting')
+    fc=load(root/f['mass_loading_path']);validate_polygon(fc,f)
+    if fc.get('display_state')!=f.get('display_state') or f['display_state'] not in ('available','below_display_threshold','no_active_smoke'):raise ValueError('Invalid smoke display state')
+    if not fc['features'] and f['display_state']=='available':raise ValueError('Available polygon missing')
+    return fc

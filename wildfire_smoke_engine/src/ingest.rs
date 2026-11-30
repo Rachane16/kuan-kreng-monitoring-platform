@@ -32,10 +32,13 @@ pub struct Input {
     pub events: Vec<Event>,
     pub winds: Vec<Wind>,
     pub provenance: serde_json::Value,
+    #[serde(default)]
+    pub dispersion: crate::dispersion::Dispersion,
 }
 impl Input {
     pub fn validate(&self) -> Result<()> {
         ensure!(self.schema_version == 1, "input schema");
+        self.dispersion.validate()?;
         ensure!(!self.winds.is_empty(), "missing meteorology");
         ensure!(
             self.winds.iter().any(|w| !w.frames.is_empty()
