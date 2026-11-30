@@ -67,6 +67,7 @@ function openGrid(airId,event,fire=null,cluster=false){if(event.originalEvent)ev
 function configureMap(){
   map=L.map('map',{zoomControl:false,preferCanvas:true,scrollWheelZoom:true,minZoom:2,maxZoom:19});
   L.control.zoom({position:'bottomright'}).addTo(map);
+  L.control.scale({position:'bottomleft',imperial:false,maxWidth:100}).addTo(map);
   for(const [name,z]of [['air',400],['fuels',410],['grid',430],['fire',480],['hotspots',550],['boundary',590],['stations',630]]){map.createPane(name);map.getPane(name).style.zIndex=z;}
   map.getPane('boundary').style.pointerEvents='none';map.getPane('fuels').style.pointerEvents='none';
   PlatformMapControls.attach(map,{fitBounds:()=>referenceLayer.getBounds(),toast});
@@ -467,7 +468,7 @@ function initV2Controls(){
   map.on('click',event=>{
     const point=[event.latlng.lng,event.latlng.lat],v=windLayer.sample(...point);
     $('wind-point-reading').textContent=v?`จุดที่เลือก: ${fmt(v.speed,2)} m/s · ${v.direction===null?'ลมสงบ':'พัดจาก '+fmt(v.direction,0)+'°'}`:'จุดที่เลือก: ไม่มีข้อมูลลม';
-    if(event.originalEvent?.kkPopupHandled)return;
+    if(event.originalEvent?.kkPopupHandled||state.view==='smoke')return;
     const hit=data.airGrid.features.find(feature=>withinGeometry(point,feature.geometry));
     if(hit)openGrid(hit.properties.grid_id,event);
   });

@@ -37,7 +37,7 @@ function create({map,readJson,onTime,onWind,onHotspots,onNavigate}){
   function active(){return view==='smoke'||view==='overview'&&(preferences.smoke||preferences.trajectory);}
   function status(){const s=freshness(m);return {unavailable:'ยังไม่มีผลคำนวณควันที่ผ่านการตรวจสอบ',stale:'ข้อมูลควันล่าช้า · คงเวลาเดิมของผลคำนวณ',partial:'ข้อมูลไฟบางแหล่งไม่ครบ · โหมดเส้นทางควัน',no_fire_detected:'ไม่พบจุดความร้อนในข้อมูลที่รับสำเร็จ',no_active_smoke:'ไม่มีมวลควันที่กำลังติดตามในโดเมน',experimental:'โหมดทดลอง · เส้นทางตามลมผิวพื้น'}[s]||s;}
   function render(){
-    controls.hidden=!active();card.hidden=view!=='overview';stamp.hidden=!active();
+    document.querySelector('#map-card').dataset.smokeActive=String(active());controls.hidden=!active();card.hidden=view!=='overview';stamp.hidden=!active();
     $('smoke-state').textContent=status()+(m&&m.frames[index].active_puffs===0?' · ยังไม่มีเส้นทางควันที่คำนวณได้ในเฟรมนี้':'');$('smoke-summary-status').textContent=status();
     if(!m){$('smoke-fit').disabled=true;$('smoke-range').disabled=true;for(const b of controls.querySelectorAll('[data-smoke-hour]'))b.disabled=true;return;}
     const f=m.frames[index];$('smoke-range').max=m.frames.length-1;$('smoke-range').value=index;$('smoke-range').disabled=false;
@@ -66,8 +66,8 @@ function create({map,readJson,onTime,onWind,onHotspots,onNavigate}){
     try{
       const [fc,smoke]=await Promise.all([read(f.trajectory_path),m.concentration_available?read(f.concentration_path):null]);if(ticket!==job)return;
       geojson(fc,f,'trajectory');
-      trajectory=L.geoJSON(fc,{pane:'smokeTrajectories',style:{color:'#237b72',weight:2,dashArray:'5 5',opacity:.85},onEachFeature(feature,l){const p=feature.properties;l.bindPopup(`<strong>เส้นทางมวลควัน · ทดลอง</strong><p>${esc(time(p.point_times_utc[0]))} – ${esc(time(p.point_times_utc.at(-1)))} น.</p><p>GFS 0.25° · ลม 10 m · RK2<br>${esc(p.event_id)}</p><small>ไม่ใช่ขอบเขตควันหรือค่าความเข้มข้น</small>`);}});
-      if(smoke){geojson(smoke,f,'concentration');concentration=L.geoJSON(smoke,{pane:'smoke',style:feature=>({color:bands[feature.properties.concentration_band-1][0],weight:0,fillOpacity:opacity($('smoke-opacity').value)}),onEachFeature(feature,l){const p=feature.properties;l.bindPopup(`${p.concentration_lower_ugm3}–${p.concentration_upper_ugm3??'∞'} µg/m³ · ${esc(time(f.valid_time_utc))}`);}});}
+      trajectory=L.geoJSON(fc,{pane:'smokeTrajectories',bubblingMouseEvents:false,style:{color:'#237b72',weight:2,dashArray:'5 5',opacity:.85},onEachFeature(feature,l){const p=feature.properties;l.bindPopup(`<strong>เส้นทางมวลควัน · ทดลอง</strong><p>${esc(time(p.point_times_utc[0]))} – ${esc(time(p.point_times_utc.at(-1)))} น.</p><p>GFS 0.25° · ลม 10 m · RK2<br>${esc(p.event_id)}</p><small>ไม่ใช่ขอบเขตควันหรือค่าความเข้มข้น</small>`);}});
+      if(smoke){geojson(smoke,f,'concentration');concentration=L.geoJSON(smoke,{pane:'smoke',bubblingMouseEvents:false,style:feature=>({color:bands[feature.properties.concentration_band-1][0],weight:0,fillOpacity:opacity($('smoke-opacity').value)}),onEachFeature(feature,l){const p=feature.properties;l.bindPopup(`${p.concentration_lower_ugm3}–${p.concentration_upper_ugm3??'∞'} µg/m³ · ${esc(time(f.valid_time_utc))}`);}});}
       loadedKey=key;render();if(!fc.features.length)$('smoke-state').textContent=status()+' · ไม่มีเส้นทางในเฟรมนี้'+(m.mass_balance.unresolved_kg>0?' · มีมวลที่ยังคำนวณไม่ได้':'');
     }catch(e){if(ticket===job){loadedKey=null;$('smoke-state').textContent='โหลดผลควันไม่สำเร็จ · '+e.message;}}
   }
