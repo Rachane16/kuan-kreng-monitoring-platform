@@ -21,12 +21,13 @@
 - Rust 2021 CLI: WGS84 metric differential transport + RK2 midpoint, native-grid bilinear U/V และ temporal interpolation ใน model run เดียวกัน
 - ใช้มวล `by_source.ALL` deduplicated, ตรวจผลรวมเชื้อเพลิงเดิม และใช้ centroid จาก EPSG:32647; ไม่แก้ EF/loading/combustion/peat depth
 - Uniform release 24h, ปล่อยกลุ่มมวลทุก 600s, integration 300s, hourly output; ไม่ใช่ burning duration ที่ตรวจวัด
-- Ledger ผูก Thai day/grid/scenario; replay revision/late event เมื่อ wind archive ครอบคลุม; ไม่มี archive จะคง checkpoint เดิมสำหรับ revision หรือบันทึก unresolved สำหรับ late arrival
+- Ledger ผูก Thai day/grid/scenario; sealed idle history ยังคง stable IDs และ mass baseline ไม่ขัดขวางไฟวันใหม่; replay revision/late event เมื่อ wind archive ครอบคลุม; ไม่มี archive จะคง checkpoint เดิมสำหรับ revision หรือบันทึก unresolved สำหรับ late arrival
 - เก็บทุกมวลแยก released/airborne/exported/pending/unresolved; ไม่มี deposition หรือ age-based mass pruning
 - NOW checkpoint แยก forecast clone; checksum/schema/config validation และ staged writes ก่อน publish manifest
+- Checkpoint schema v2 ย้าย legacy v1 ได้เฉพาะ empty state ที่ตรวจ hash แล้ว; nonempty legacy ต้อง explicit replay/migration ไม่ตีความ binary ข้าม schema
 - Durable state branches `codex/smoke-state` และ `codex/smoke-state-preview`; Actions cache ใช้เฉพาะ compilation
 - Workflow `smoke.yml` ใช้ shared publishing lock เดิม เป้าหมายทุก 30 นาที `:25/:55`; smoke failure ไม่ขัดขวาง platform/station pipelines
-- gzip แยกชั่วโมง, จำกัด cache 6 assets, เก็บ 3 public runs, จำกัด decoded output 20 MiB/run, archive เฉพาะ GFS runs ในช่วง 96h พร้อม forecast coverage
+- gzip แยกชั่วโมง, จำกัด cache 6 assets, เก็บ 3 public runs, จำกัด decoded output 20 MiB/run, archive เป็น gzip แยก model run เก็บ history 96h พร้อม bracketing hour และ latest forecast; ไม่เขียน historical packs ที่ไม่เปลี่ยนซ้ำ
 
 ## ข้อมูลจริงและ scientific gate
 
@@ -69,7 +70,7 @@ Output: `web/data/smoke/manifest.json`, `runs/<id>/metadata.json`, hourly foreca
 
 ## Actual tests และหลักฐาน
 
-- Python 29 tests และ Node 51 tests ผ่าน local; Rust 13 numerical/CLI tests ผ่าน Linux/Windows CI รวม 93 tests (รายละเอียด workflow ใน release evidence)
+- Python 29 tests และ Node 51 tests ผ่าน local; Rust 17 numerical/CLI tests ผ่าน Linux/Windows CI รวม 97 tests (รายละเอียด workflow ใน release evidence)
 - ทดสอบ constant/rotating/calm wind, RK2 convergence, WGS84 conversion, bilinear/time interpolation, no extrapolation, mass release/conservation, restart/idempotency, late/revised events, domain exit, checksum corruption และ CLI failure recovery
 - Durable runners รอบ 1 [46451716871](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46451716871) และรอบ 2 [46452132709](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46452132709) สำเร็จ; NOW checkpoint SHA-256 ตรงกัน `e4e0567e09805f9de25ba8ee4c6f24983c554247fb0ad85756c223bebd80bc42`
 - Real initial run: Rust ~0.004–0.005s, whole adapter ~0.14–0.19s; 71 actual frames (NOW ถึง +70h), state/source partial, 0 active puffs; ช่วงนี้ยังใช้ wind ก่อน refresh
