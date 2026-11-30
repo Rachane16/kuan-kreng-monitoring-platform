@@ -1,7 +1,7 @@
 /* Pure selection and concentration calculations shared with the tests. */
 (function(root){
-  const labels={pm25:'PM₂.₅',pm1:'PM₁',pm01:'PM₀.₁'};
-  const breaks={pm25:[15,25,37.5,75],pm1:[12,20,30,60],pm01:[2.25,3.75,5.63,11.25]};
+  const labels={pm25:'PM₂.₅',pm1:'PM₁',pm01:'PM₀.₁',aod550:'AOD 550 nm'};
+  const breaks={pm25:[15,25,37.5,75],pm1:[12,20,30,60],pm01:[2.25,3.75,5.63,11.25],aod550:[.1,.2,.4,.8]};
   const palette=['#95dcff','#beea8f','#ffe593','#ffc295','#da8b85'];
   function color(value,pollutant='pm25'){
     if(!Number.isFinite(value)||value<0)return null;

@@ -15,6 +15,16 @@ function attach(map,{fitBounds,toast}){
   L.DomEvent.disableClickPropagation(panel);
   L.DomEvent.disableScrollPropagation(panel);
  }
+ function placePanels(){
+  const box=map.getContainer().getBoundingClientRect();
+  for(const panel of document.querySelectorAll('.map-tool-panel:not([hidden])')){
+   panel.style.maxHeight=Math.min(box.height-24,innerHeight-32)+'px';
+   panel.style.bottom='auto';
+   panel.style.top=Math.max(12,Math.min(box.height-panel.offsetHeight-12,Math.max(12,16-box.top)))+'px';
+  }
+ }
+ document.querySelectorAll('[aria-controls^="map-"][aria-controls$="-panel"]').forEach(button=>button.addEventListener('click',()=>requestAnimationFrame(placePanels)));
+ window.addEventListener('scroll',placePanels,{passive:true});window.addEventListener('resize',placePanels);
  let current=L.tileLayer(bases[2].url,{maxZoom:19,attribution:bases[2].credit}).addTo(map),selected='osm',pending=null,job=0,protocolReady=false;
  grid.innerHTML=bases.map(b=>`<button type="button" class="basemap-option" data-base="${b.id}" aria-pressed="false"><span class="basemap-preview base-${b.art}" aria-hidden="true"></span><span>${b.name}</span></button>`).join('');
  function reflect(){grid.querySelectorAll('[data-base]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.base===selected));});}
@@ -57,8 +67,6 @@ function attach(map,{fitBounds,toast}){
  }
  grid.querySelectorAll('[data-base]').forEach(b=>b.addEventListener('click',()=>select(b.dataset.base)));
  $('fit-map').addEventListener('click',()=>map.fitBounds(fitBounds(),{padding:[25,25]}));
- $('tool-zoom-in').addEventListener('click',()=>map.zoomIn());
- $('tool-zoom-out').addEventListener('click',()=>map.zoomOut());
  $('expand-map').addEventListener('click',()=>{
   const expanded=$('map-card').classList.toggle('expanded');
   $('expand-map').setAttribute('aria-pressed',String(expanded));

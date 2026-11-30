@@ -1,0 +1,89 @@
+# รายงาน Platform V2 — 30 พฤศจิกายน 2569
+
+## 1. Executive summary
+พัฒนาบน `codex/platform-v2` ของเว็บไซต์หลักและ MAIAC/CAMS upstream โดยคง main และ branch สำรอง `codex/baseline-20261130` ไว้ รุ่นทดลองเชื่อม CAMS จาก Open-Meteo และลม NOAA จริง ปรับหน้าตาทั้งภาพรวม การประมาณค่าฝุ่น และจุดความร้อน/การปล่อยฝุ่นแล้ว ยังไม่เผยแพร่ V2 แทน production
+
+## 2. Existing architecture
+เว็บไซต์ Leaflet อ่าน processed snapshots จาก GitHub Pages; MapLibre ใช้สำหรับแผนที่ฐาน Upstream MAIAC/CAMS ใช้โมเดล Extra Trees เดิมที่เข้ารหัส แหล่งไฟแยก acquisition/การคำนวณ อีก repository; AirThai มีข้อมูลรายนาทีและค่าเฉลี่ยชั่วโมงที่ครบแล้ว รายละเอียด audit อยู่ใน [platform-v2-audit.md](platform-v2-audit.md)
+
+## 3. Updated architecture
+เพิ่ม `cams_v2.json` และ `wind_gfs.json` เป็น atomic snapshots ที่แยกจาก ADS legacy แต่ละชุดมี valid time และ provenance เว็บไซต์เลือกเวลาเดียวกันผ่าน timeline ปัจจุบันถึง +72h ถ้าไม่มีข้อมูลชั่วโมงนั้นจะแสดงไม่มีข้อมูล ไม่ใช้ nearest hour อื่นแทน Wind ใช้ U/V จริงโดย renderer ประยุกต์แนวทางจาก RMWeather
+
+## 4. Modified repositories and files
+เว็บไซต์หลัก: `web/app.js`, `index.html`, `v2.css`, `charts.js`, `model.js`, `data-utils.js`, `map-controls.js`, `forecast-model.js`, `wind.js`, `scripts/sync_data.py`, tests และ workflows
+Upstream: `cams/open_meteo.py`, `gfs_wind.py`, `verify_model.py`, `prune_cache.py`, MAIAC cache/provisional refresh, tests และ workflows
+RMWeather และ grid-emission ใช้ตรวจอ้างอิง ไม่มีการแก้ source ของสองโปรเจคนี้
+
+## 5. CAMS API verification
+ทดสอบ endpoint จริงด้วย multi-location, `domains=cams_global`, `cell_selection=nearest`, UTC, AOD และ PM₂.₅ ยืนยัน HTTP/units/coordinates/97 timestamps ผลผ่าน CI ที่ใช้โมเดลเดิม: [46381114987](https://github.com/Rachane16/kuan-kreng-maiac-pm25/actions/runs/46381114987), [46384017998](https://github.com/Rachane16/kuan-kreng-maiac-pm25/actions/runs/46384017998) และรอบเทียบโมเดลกับ legacy [46386058840](https://github.com/Rachane16/kuan-kreng-maiac-pm25/actions/runs/46386058840)
+ตัวอย่าง snapshot ณ 30 พ.ย. 2569 15:00 น.: PM₂.₅ เฉลี่ยพื้นที่ CAMS–ET 8.71393 µg/m³, CAMS Direct 1.18953 µg/m³, AOD550 0.0720409 ตัวเลขทั้งสามเป็นคนละผลิตภัณฑ์ ความแตกต่างนี้ไม่ได้เป็นผลประเมินความถูกต้องเทียบสถานี
+
+## 6. Native spatial resolution
+CAMS native 0.4° ประมาณ 45 กม. ทับพื้นที่ศึกษา 5 ช่อง ตรวจ requested/returned coordinates แล้ว พื้นที่ตัดขอบเขตคำนวณ EPSG:32647 และใช้ถ่วงน้ำหนักสถิติ กริดรายงานยังเป็น 1 กม. 1,052 ช่อง พื้นที่ประมาณ 931.05 ตร.กม. การแสดงกริดไม่เพิ่มความละเอียดต้นทาง
+
+## 7. Native and output temporal resolution
+CAMS Global ต้นทางทุก 3 ชั่วโมง; Open-Meteo ส่งรายชั่วโมง จึงไม่อ้างว่าเป็น native hourly ทุกค่า วันที่ CAMS รายวันใช้วันไทย 00:00–24:00 MAIAC ยังใช้วันผลิตภัณฑ์ UTC ข้อมูลไฟใช้วันไทย การเลือกวันเดียวกันไม่ได้ทำให้ช่วงเวลาของทุกผลิตภัณฑ์เหมือนกันโดยอัตโนมัติ
+
+## 8. Extra Trees integration
+ใช้ `models/Extra_Trees_model.pkl.aesgcm` และ secret เดิม ถอดรหัสเฉพาะ CI ไม่เผยแพร่โมเดล/กุญแจ Feature คง `AOD 0.47` ไม่มีการฝึกใหม่ มีการเทียบเส้นทาง inference กับ legacy ด้วย input เดียวกัน การใช้ AOD550 แทน AOD470 เป็นการถ่ายโอน wavelength ที่ได้รับอนุมัติ แต่ยังไม่มีการประเมินความคลาดเคลื่อนเชิงวิทยาศาสตร์ใหม่
+Daily ET = ET(mean AOD ครบ 24 ชั่วโมง) ต่างจาก mean(ET รายชั่วโมง) ค่า PM₁/PM₀.₁ คงสมการเดิมและค่าลบเป็น NoData
+
+## 9. Direct CAMS PM₂.₅ integration
+Direct อ่าน `pm2_5` µg/m³ จาก API โดยไม่ผ่าน Extra Trees แยก dataset ID และตัวเลือกชัดเจน ไม่ fallback ไป ET เมื่อ Direct ไม่มีข้อมูล AOD แสดงไม่มีหน่วยและไม่ใช้คำอธิบายสุขภาพของ PM₂.₅
+
+## 10. NOAA GFS wind integration
+ดึง GRIB subset จริงเฉพาะ 98–103°E, 5–11°N ระดับ 10 เมตร UGRD/VGRD, 0.25°, 25×21 native points ตรวจ units/level/run/lead/grid orientation จาก GRIB ก่อนเขียน snapshot ตรวจว่า lead สุดท้ายเผยแพร่แล้วก่อนเลือกรอบล่าสุด ใช้หนึ่งรอบต่อ snapshot
+Bilinear บน U/V; เวลา interpolate เฉพาะชั่วโมงที่ติดกันในรอบเดียว ไม่ extrapolate ทิศลมเป็นทิศที่พัดมา (FROM); ลมสงบไม่สร้างทิศสมมติ อนุภาคเร่งเวลาเพื่ออ่านภาพ แต่ความเร็วใน popup เป็น m/s จริง
+Browser popup จริงที่กริด E604000_N0908000 ณ 15:00 น. แสดง 0.61 m/s จาก 299°
+
+## 11. Forecast coverage and timestamps
+ตัวอย่างหลักฐาน: CAMS 29 พ.ย. 2569 08:00 UTC ถึง 3 ธ.ค. 2569 08:00 UTC รวม 97 ชั่วโมง ทุกผลิตภัณฑ์มีข้อมูลครบ 5 ช่อง/ชั่วโมง
+GFS รอบ 30 พ.ย. 2569 00:00 UTC, lead 8–80, valid 30 พ.ย. 08:00 ถึง 3 ธ.ค. 08:00 UTC รวม 73 ชั่วโมง การรันถัดไปเลื่อนหน้าต่างตาม UTC ปัจจุบัน ค่าเริ่มต้นเลือกชั่วโมงปัจจุบัน ไม่ปัดไปชั่วโมงอนาคตใกล้ที่สุด
+
+## 12. Data freshness and latency
+Open-Meteo ไม่เปิดเผย model run time จึงเก็บ null และแสดงเวลารับข้อมูลแยก GFS เก็บ run/lead/valid/retrieval เองอย่างชัดเจน เมื่อรับข้อมูลล้มเหลวจะคงไฟล์เดิมและ timestamp เดิม CAMS รับมานานเกิน 18 ชม. แสดงล่าช้า; GFS ใช้อายุ retrieval 8 ชม. หรือ run 15 ชม. เป็นสัญญาณล่าช้า เวลาอยู่นอก window แสดงไม่มีข้อมูล
+API availability และ GitHub schedule อาจมี latency ไม่รับประกันว่าจะเริ่มตรงนาที ข้อมูล MAIAC/AirThai/FIRMS ไม่ถูกสร้างเป็น forecast
+
+## 13. GitHub Actions configuration
+เตรียม production workflow ให้ตรวจ CAMS/GFS ทุก 30 นาที และ MAIAC Standard/NRT ทุกชั่วโมง พร้อม cache Granule เดิมไม่ประมวลผลซ้ำเมื่อชื่อ input ไม่เปลี่ยน NRT ที่ provisional จะตรวจซ้ำและยอมให้ Standard มาแทน เก็บ raw NASA ช่วง 4 วันและ GFS 2 วันเพื่อลดขนาด cache; ประวัติที่เผยแพร่ไม่ถูกลบโดย cache cleanup
+Main platform คง sync ทุก 30 นาที พร้อม pin source commit/ตรวจ Git blob hash และตรวจทั้ง batch ก่อนสลับข้อมูล Workflow production จำกัด main; branch validation ไม่มี Pages deploy และ artifact อยู่ 7 วัน ตารางใหม่จะเริ่มหลัง merge เท่านั้น
+
+## 14. Actual test results
+- Main platform: Python 22 tests ผ่าน; JavaScript 41 tests ผ่าน รวม exact-time/missing, Direct ไม่ fallback, wind U/V/direction/interpolation/orientation, native snapshot, hotspot cap และ stale timestamps
+- Upstream local: Python 27 tests ผ่าน โดย 1 รายการข้ามเพราะไม่มี HDF dependency; JavaScript 10 tests ผ่าน CI ติดตั้ง dependency จริงและตรวจ inference/API แยกต่างหาก
+- Browser จริง: ทั้งสามโหมด, CAMS ET/Direct/AOD, +72h, ไม่มีข้อมูลไฟอนาคต, Wind popup, basemap switching โดยคงเวลา/ลม, compact drawer และมือถือ 390×844 ไม่ล้นแนวนอน
+- CSV ดาวน์โหลดจริง 5 แถว มี dataset/provider/time/U/V/speed/direction/run/retrieval ตรวจไฟล์ที่ดาวน์โหลดแล้ว
+- เครื่องมือดาวน์โหลดใน Chrome ขาดการเชื่อมต่อระหว่างตรวจ จึงทดสอบส่วนที่เหลือต่อใน browser ภายในแอปสำเร็จ
+
+## 15. Screenshots and preview
+เปิดรุ่นทดลองบนเครื่อง: http://127.0.0.1:18943/
+- [Desktop overview](previews/desktop-overview.jpg)
+- [Desktop map controls](previews/desktop-map-tools.jpg)
+- [Desktop charts](previews/desktop-charts.jpg)
+- [Mobile navigation](previews/mobile-navigation.jpg)
+- [Mobile map controls](previews/mobile-map-tools.jpg)
+เปลี่ยนโลโก้ sidebar เป็นไฟล์ PNG โปร่งใสที่ผู้ใช้ให้มา โดยเก็บต้นฉบับภาพเหมือนเดิมและปรับขนาดตามหน้าจอ ใช้ Sarabun ที่โฮสต์ในโปรเจค น้ำหนัก 400/500/600/700 หัวข้อและตัวเลขมีลำดับชัดเจน ปุ่ม/คำอธิบายใช้ขนาดเหมาะกับหน้าจอ กราฟเตี้ยลง แสดงค่ากำกับ จุดความร้อนเป็นค่าเริ่มต้น แกนเพิ่มทีละ 2 จนถึง 15 และแยกกลุ่ม >15 โดยยังแสดงค่าจริง
+
+## 16. API usage and estimated cost
+Open-Meteo: 5 native locations × 48 checks/day ≈ 240 location-call equivalents/day หรือ 7,200 ต่อ 30 วัน (ไม่นับ retry/การทดสอบเพิ่มเติม) หนึ่ง HTTP multi-location request ไม่ได้หมายถึงหนึ่งหน่วยคิดโควตาเสมอ โควตาฟรีสำหรับ non-commercial ที่ประกาศคือ 10,000/day และ 300,000/month; free tier ไม่รับประกัน uptime ตาม [pricing](https://open-meteo.com/en/pricing) และ [คำอธิบาย multi-location ของผู้ให้บริการ](https://github.com/open-meteo/open-meteo/issues/1295)
+NOAA: เริ่มต้น 73 subset files; รอบใหม่ประมาณ 4 รอบ/วัน พร้อมชั่วโมงปลายทางเพิ่มและ index checks มี cache และเว้นแต่ละ request อย่างน้อย 1.1 วินาที ปริมาณจริงขึ้นกับรอบที่เผยแพร่และ retry
+GitHub: ใช้ public repositories และ standard Linux runners ซึ่ง [GitHub ระบุว่าไม่คิดค่า compute](https://docs.github.com/en/actions/concepts/billing-and-usage) เก็บ artifact 7 วันและ cache มีการจำกัด raw data ไม่ได้เพิ่มบริการ/แพ็กเกจเสียเงินหรือขยาย billing/cache allowance ต้องติดตามปริมาณ cache/ประวัติ Git เมื่อเปิดตารางจริง โดยเฉพาะ NASA HDF ที่ใหญ่
+เบราว์เซอร์ผู้ชมอ่าน shared snapshots จึงไม่เพิ่มการเรียก Open-Meteo/NOAA ต่อผู้เข้าชม
+
+## 17. Remaining issues and limitations
+Implemented and verified: CAMS ingestion/ET/Direct/AOD, NOAA 73 ชั่วโมง, schema validation, regression tests และ browser UI ตามรายการด้านบน
+Implemented but not yet verified in production: ตาราง polling ใหม่, current-day NRT acquisition ใน workflow ใหม่, cache retention หลังหลายวัน และการอัปเดต snapshot ต่อเนื่องหลัง merge
+Pending: อนุมัติ production migration ตามข้อ 24 ของเอกสารที่แนบ แล้ว merge upstream ก่อน platform และตรวจรอบ refresh/deployment แรก
+ไม่มีการประเมินความแม่นยำ AOD550→ET ใหม่, ไม่ใช่ AQI จากสถานี, ไม่ใช่ smoke dispersion หาก provider ไม่มีข้อมูล ระบบไม่สร้างค่าทดแทน
+ข้อมูล ADS เดิมยังอยู่ ส่วนประวัติ Open-Meteo Direct/AOD ค่อยสะสมวันครบ 24 ชั่วโมง ไม่ได้อ้างว่า backfill Direct ย้อนหลัง 92 วันครบแล้ว
+
+## 18. Commits and deployment status
+Baseline platform `d8ecb15fef28e518ac1654a56686b3128e7f93ea`, upstream `919e75b6dcfd732ef46bf58ee26d709c8968d136`
+การเปลี่ยนถูกแยก commit บน `codex/platform-v2`; ตรวจ SHA ล่าสุดและ CI ได้จาก PR/branch รุ่นทดลอง มี production main ทำงานต่อโดยไม่ถูกแทน V2
+
+## 19. Rollback
+สำรองทั้งสอง repo ไว้บน GitHub branch `codex/baseline-20261130` และ ZIP ในเครื่องที่ตรวจ CRC/SHA256 แล้ว ดู [platform-v2-rollback.md](platform-v2-rollback.md)
+ถ้าจะกลับฉบับเดิม ให้สร้าง restore branch จาก baseline โดยไม่ reset/force-push main หาก deploy V2 แล้วให้หยุด workflow เขียนข้อมูล V2 ชั่วคราวและ revert commit migration ผ่าน PR โดยรักษาข้อมูลใหม่ที่ไม่เกี่ยวกับ migration ไว้ ต้องคืน schema upstream/platform ที่เข้าคู่กัน
+
+## 20. Readiness for Rust smoke dispersion
+พร้อมส่ง native hourly U/V, grid axes/orientation, run/lead/valid times, units, clipped area และ source provenance ให้ engine อื่น ยังต้องออกแบบ emission rates/injection height/vertical wind/turbulence/deposition และตรวจแบบจำลองเพิ่มเติม การปล่อยฝุ่นรายวันแบบสมมติเผาเต็มกริดไม่ใช่ emission rate จริงสำหรับการพยากรณ์ควัน
