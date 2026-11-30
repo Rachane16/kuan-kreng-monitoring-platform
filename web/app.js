@@ -13,7 +13,7 @@ const shift=(date,n)=>new Date(Date.parse(date+'T00:00:00Z')+n*86400000).toISOSt
 const query=new URLSearchParams(location.search),initialView=location.hash.slice(1);
 const state={view:VIEWS[initialView]?initialView:'overview',date:query.get('date')||D.thaiDay(),airChoice:['maiac','cams'].includes(query.get('source'))?query.get('source'):'auto',pollutant:['pm1','pm01'].includes(query.get('pollutant'))?query.get('pollutant'):'pm25',airView:query.get('display')==='source'?'source':'idw',period:['daily','hourly'].includes(query.get('period'))?query.get('period'):'auto',validTime:query.get('at'),fireSources:query.has('satellite')?(query.get('satellite')==='ALL'?[...M.satellites]:query.get('satellite').split('|').filter(id=>M.satellites.includes(id))):[...M.satellites],peat:query.get('peat')!=='0',followNow:!query.has('at'),airChartSource:['maiac','cams'].includes(query.get('air_chart'))?query.get('air_chart'):null,fireMetric:query.get('fire_metric')==='hotspots'?'hotspots':'emission',fuelTypes:query.has('fuels')?query.get('fuels').split('|').filter(id=>['GRASS','LEPIRONIA','M_CAJU','PADDY','PEAT'].includes(id)):['GRASS','LEPIRONIA','M_CAJU','PADDY']};
 let data,gridBundle,airSelection,airSummary,fireDay,fireSummary,airSeries=[],fireSeries=[];
-let map,referenceLayer,camsLayer,fireLayer,hotspotLayer,fuelLayer,surfaceLayer,baseLayer,baseLayers,projection;
+let map,referenceLayer,camsLayer,fireLayer,hotspotLayer,fuelLayer,surfaceLayer,projection;
 let dates=[],gridById,crossByAir,crossByFire,fireCells=new Map(),dayCache=new Map(),surfaceCache=new Map();
 let dayJob=0,surfaceJob=0,fuelJob=0,fuelDataPromise=null,toastTimer=null,calendarMonth=null;
 const fuelImageCache=new Map();
@@ -58,12 +58,11 @@ function popup(airId,latlng,providedFire=null,cluster=false){
 }
 function openGrid(airId,event,fire=null,cluster=false){mapPoint={airId,latlng:event.latlng};renderMapAirValue();L.popup({maxWidth:360,minWidth:250,maxHeight:420}).setLatLng(event.latlng).setContent(popup(airId,event.latlng,fire,cluster)).openOn(map);}
 function configureMap(){
-  map=L.map('map',{zoomControl:false,preferCanvas:true,scrollWheelZoom:true});
+  map=L.map('map',{zoomControl:false,preferCanvas:true,scrollWheelZoom:true,minZoom:2,maxZoom:19});
   L.control.zoom({position:'bottomright'}).addTo(map);
   for(const [name,z]of [['air',400],['fuels',410],['grid',430],['fire',480],['hotspots',550],['boundary',590],['stations',630]]){map.createPane(name);map.getPane(name).style.zIndex=z;}
   map.getPane('boundary').style.pointerEvents='none';map.getPane('fuels').style.pointerEvents='none';
-  baseLayers={osm:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,opacity:.86,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}),imagery:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Tiles &copy; Esri — Esri, Maxar, Earthstar Geographics, GIS User Community'}),topo:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Tiles &copy; Esri — Esri, USGS, NOAA, GIS User Community'})};
-  baseLayer=baseLayers.osm.addTo(map);
+  PlatformMapControls.attach(map,{fitBounds:()=>referenceLayer.getBounds(),toast});
   referenceLayer=L.geoJSON(data.airGrid,{pane:'grid',renderer:L.svg({pane:'grid'}),style:{weight:0,fillOpacity:0},onEachFeature(f,layer){
     layer.on('click',e=>openGrid(f.properties.grid_id,e));
     layer.on('add',()=>{const element=layer.getElement();if(!element)return;element.setAttribute('role','button');element.setAttribute('tabindex','0');element.setAttribute('aria-label','กริด '+f.properties.grid_id);
@@ -126,7 +125,7 @@ function drawMap(){
   syncMapTools();renderMapAirValue();
   $('map-date-label').textContent=fromStation?stationMap.timeLabel:airOn&&airSelection.period==='hourly'&&airSelection.selectedTime?timeText(airSelection.selectedTime)+' น.':dateText(state.date);
 }
-function closeMapPanels(restore=false){const focused=['air','layers','stations'].find(kind=>$('map-'+kind+'-panel').contains(document.activeElement));for(const kind of ['air','layers','stations']){$('map-'+kind+'-panel').hidden=true;$('map-'+kind+'-toggle').setAttribute('aria-expanded','false');}if(restore&&focused)$('map-'+focused+'-toggle').focus({preventScroll:true});}
+function closeMapPanels(restore=false){const focused=['air','layers','stations','controls'].find(kind=>$('map-'+kind+'-panel').contains(document.activeElement));for(const kind of ['air','layers','stations','controls']){$('map-'+kind+'-panel').hidden=true;$('map-'+kind+'-toggle').setAttribute('aria-expanded','false');}if(restore&&focused)$('map-'+focused+'-toggle').focus({preventScroll:true});}
 function syncMapTools(){
   $('map-air-source').value=airSelection.source;$('station-satellite-choice').hidden=!stationMap?.active;
   for(const input of document.querySelectorAll('input[name="map-pollutant"]'))input.checked=input.value===state.pollutant;
@@ -193,7 +192,6 @@ function renderMetrics(){
   $('metric-hotspots-note').classList.toggle('warning',fireSummary.partial);
   $('metric-emission-note').textContent='สมมติเผาเต็มกริด · '+(state.peat?'รวมดินพรุ 0–10 ซม.':'ไม่รวมดินพรุ');
   $('metric-grids-note').textContent=fireSummary.available?`${fmt(fireSummary.areaHa,2)} ha · ${fmt(fireSummary.clusterCount,0)} กลุ่มกริด`:'กริด 1 กม. ภายในขอบเขตศึกษา';
-  $('export-csv').disabled=!airSummary.available&&!fireSummary.available&&!(stationMap?.active&&stationMap.summary?.available);
 }
 function renderStatus(){
   const manifest=data.manifest,air=manifest.sources.air,fire=manifest.sources.fire,selectedFire=fireDay||data.fireStatus,fireState=fireDay?.data_state||data.fireStatus.state;
@@ -319,14 +317,6 @@ async function loadFuel(){
 }
 function changeSatellites(){state.fireSources=[...document.querySelectorAll('[data-satellite]:checked')].map(input=>input.dataset.satellite);refresh(true);}
 function changeFuels(){state.fuelTypes=[...document.querySelectorAll('[data-fuel]:checked')].map(input=>input.dataset.fuel);$('show-fuels').checked=state.fuelTypes.length>0;$('fuel-legend').hidden=!$('show-fuels').checked;refresh();loadFuel();}
-function exportCsv(){
-  const fromStation=!!stationMap?.active,station=stationMap?.summary;
-  const rows=[['selected_date','air_grid_id','fire_grid_id','air_source','air_period','air_valid_time_utc','maiac_product_day_utc','fire_day_thailand','pollutant','air_concentration_ug_m3','air_spatial_support','air_resolution_degrees','emission_pm25_kg','observations','fire_coverage_state','selected_satellites','include_peat_0_10cm','station_hour_start_utc','station_hour_end_utc','station_input_ids']];
-  for(const cross of data.crosswalk.cells){const raw=fromStation?stationMap.sample(cross.air_id):rawValueAt(cross.air_id),value=fromStation?raw:D.concentration(raw,state.pollutant),fire=fireCells.get(cross.fire_id),emission=fire?(state.peat?fire.emission_kg:fire.emission_without_peat_kg):fireSummary.available?0:null;
-    rows.push([state.date,cross.air_id,cross.fire_id,fromStation?'airthai_stations':airSelection.source,fromStation?'hourly':airSelection.period,fromStation?station?.hour?.end_utc||'':airSelection.selectedTime||'',!fromStation&&airSelection.source==='maiac'?state.date:'',state.date,fromStation?'pm25':state.pollutant,value===null?'':value,fromStation?'station_idw_at_grid_sample':airSelection.source==='cams'?'native_cams_at_grid_sample':airSummary.mode==='idw'?'idw_at_grid_sample':'maiac_source_grid',!fromStation&&airSelection.source==='cams'?0.4:'',emission===null?'':emission,fire?.observation_count??(fireSummary.available?0:''),fireSummary.state,state.fireSources.join('|'),state.peat?1:0,fromStation?station?.hour?.start_utc||'':'',fromStation?station?.hour?.end_utc||'':'',fromStation?station?.ids?.join('|')||'':'']);}
-  const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
-  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download=`kuan-kreng-${state.date}-${fromStation?'pm25-stations':state.pollutant}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('ดาวน์โหลดข้อมูล 1,052 กริด พร้อมหน่วยและช่วงเวลาแล้ว');
-}
 async function init(){
   try{
     const paths=['manifest.json','air/history.json','air/cams_history.json','air/cams_forecast.json','air/grid.geojson','air/cams_grid.geojson','air/boundary.geojson','fire/index.json','fire/status.json','fire/project.json','fire/parameters.json','grid_crosswalk.json','ui/fire_index.json'];
@@ -355,19 +345,17 @@ async function init(){
 $('include-peat').addEventListener('change',()=>{state.peat=$('include-peat').checked;refresh(true);});$('fire-view').addEventListener('change',drawMap);
     for(const id of ['show-air','show-fire','show-hotspots','show-grid'])$(id).addEventListener('change',drawMap);
     $('show-fuels').addEventListener('change',()=>{$('fuel-legend').hidden=!$('show-fuels').checked;syncMapTools();loadFuel();});
-    $('basemap').addEventListener('change',()=>{map.removeLayer(baseLayer);baseLayer=baseLayers[$('basemap').value].addTo(map);});$('fit-map').addEventListener('click',()=>map.fitBounds(referenceLayer.getBounds(),{padding:[25,25]}));
-    $('expand-map').addEventListener('click',()=>{const expanded=$('map-card').classList.toggle('expanded');$('expand-map').setAttribute('aria-pressed',String(expanded));$('expand-map').setAttribute('aria-label',expanded?'ย่อแผนที่':'ขยายแผนที่');document.body.style.overflow=expanded?'hidden':'';map.invalidateSize();});
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('about-dialog').open&&!$('emission-dialog').open&&$('map-card').classList.contains('expanded'))$('expand-map').click();});
     $('air-chart-source').addEventListener('change',()=>{state.airChartSource=$('air-chart-source').value;renderCharts(true);writeUrl();});$('fire-chart-metric').addEventListener('change',()=>{state.fireMetric=$('fire-chart-metric').value;renderCharts(true);writeUrl();});
     $('calendar-toggle').addEventListener('click',()=>{const open=$('availability-calendar').hidden;$('availability-calendar').hidden=!open;$('calendar-toggle').setAttribute('aria-expanded',String(open));if(open)renderCalendar();});
     $('prev-month').addEventListener('click',()=>moveMonth(-1));$('next-month').addEventListener('click',()=>moveMonth(1));$('date-range').addEventListener('input',()=>chooseDate(dates[Number($('date-range').value)]));
     $('latest-data').addEventListener('click',()=>{const date=dates.findLast(day=>day<=D.thaiDay()&&calendarInfo(day).available);if(date)chooseDate(date);});
-    $('chart-days').addEventListener('change',()=>renderCharts(true));$('export-csv').addEventListener('click',exportCsv);
+    $('chart-days').addEventListener('change',()=>renderCharts(true));
     $('open-emission-details').addEventListener('click',()=>{$('emission-dialog').showModal();});
     $('close-emission-details').addEventListener('click',()=>{$('emission-dialog').close();});
     $('emission-dialog').addEventListener('click',event=>{if(event.target===$('emission-dialog')){const r=$('emission-dialog').getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)$('emission-dialog').close();}});
     $('emission-dialog').addEventListener('close',()=>{$('open-emission-details').focus({preventScroll:true});});
-    for(const kind of ['air','layers','stations'])$('map-'+kind+'-toggle').addEventListener('click',()=>{const open=$('map-'+kind+'-panel').hidden;closeMapPanels();$('map-'+kind+'-panel').hidden=!open;$('map-'+kind+'-toggle').setAttribute('aria-expanded',String(open));if(open&&kind==='stations')stationMap?.refresh();});
+    for(const kind of ['air','layers','stations','controls'])$('map-'+kind+'-toggle').addEventListener('click',()=>{const open=$('map-'+kind+'-panel').hidden;closeMapPanels();$('map-'+kind+'-panel').hidden=!open;$('map-'+kind+'-toggle').setAttribute('aria-expanded',String(open));if(open&&kind==='stations')stationMap?.refresh();});
     for(const button of document.querySelectorAll('[data-close-map-panel]'))button.addEventListener('click',()=>closeMapPanels(true));
     document.addEventListener('click',event=>{if(!event.target.closest('.map-tool-panel,.map-floating-tools'))closeMapPanels();});
     document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMapPanels(true);});
