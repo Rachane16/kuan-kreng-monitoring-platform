@@ -212,3 +212,22 @@ fn cli_failure_preserves_checkpoint_and_rejects_mock_in_production() {
     assert_eq!(before, std::fs::read(&state).unwrap());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn replay_coverage_can_span_archived_runs_without_mixed_interpolation() {
+    let mut i = input(0., 0.);
+    let mut s = State::new(0, true);
+    s.reconcile(&i).unwrap();
+    s.advance(7200, &i).unwrap();
+    i.reference = 7200;
+    let mut later = i.winds[0].clone();
+    later.run = "later".into();
+    later.frames.drain(..1);
+    i.winds[0].frames.truncate(2);
+    i.winds.push(later);
+    i.events[0].mass_kg *= 2.;
+    assert!(s.reconcile(&i).unwrap());
+    s.advance(7200, &i).unwrap();
+    s.verify().unwrap();
+    assert!((s.balance()["released_kg"].as_f64().unwrap() - 144.).abs() < 1e-8);
+}

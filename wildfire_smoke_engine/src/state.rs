@@ -1,6 +1,6 @@
 use crate::{
     ingest::{Event, Input},
-    interpolation::{exits, in_domain, step},
+    interpolation::{covers, exits, in_domain, step},
     CONFIG,
 };
 use anyhow::{ensure, Result};
@@ -65,10 +65,7 @@ impl State {
             .min()
             .unwrap_or(self.origin)
             .min(self.origin);
-        let covered = input
-            .winds
-            .iter()
-            .any(|w| w.frames[0].time <= start && w.frames.last().unwrap().time >= self.time);
+        let covered = covers(&input.winds, start, self.time);
         let late = input
             .events
             .iter()
