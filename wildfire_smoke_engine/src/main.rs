@@ -42,7 +42,9 @@ fn main() -> Result<()> {
     };
     let replayed = now.reconcile(&input)?;
     now.advance(input.reference, &input)?;
-    let run = format!("{}-{}", input.reference, &export::hash(&raw)[..12]);
+    let mut identity = raw.clone();
+    identity.extend(bincode::serialize(&now)?);
+    let run = format!("{}-{}", input.reference, &export::hash(&identity)[..12]);
     let count = export::publish(&a.output, &run, &now, &input, replayed)?;
     // Publish only a validated NOW checkpoint, after every forecast output succeeds.
     export::save(&a.state, &now)?;

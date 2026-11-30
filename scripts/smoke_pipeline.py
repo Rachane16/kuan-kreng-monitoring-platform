@@ -92,6 +92,7 @@ def prepare(data, durable, reference, code_sha):
     archives.append(current)
     archives.sort(key=lambda w: timestamp(w['run']))
     events, states, files, hotspots = [], [], {}, []
+    complete_days = set()
     # Reconcile revisions of recent independent daily scenarios, never resurrect Sept fires in Nov wind.
     dates = load(data / 'fire/index.json')['dates']
     start = datetime.fromtimestamp(reference-96*3600, timezone.utc).date().isoformat()
@@ -102,10 +103,18 @@ def prepare(data, durable, reference, code_sha):
         path = data / f'fire/daily/{date}.json'
         day = load(path)
         events.extend(adapt_events(day))
+        if day['data_state'] == 'ok':
+            complete_days.add(date)
         if date == stop:
             states.append(day['data_state'])
         files[date] = hashlib.sha256(path.read_bytes()).hexdigest()
         hotspots.extend(day['hotspots']['features'])
+    # Explicitly withdrawn events replay as zero mass only for complete revised days.
+    previous_events = load(durable/'events.json') if (durable/'events.json').exists() else []
+    current_ids = {e['id'] for e in events}
+    for old in previous_events:
+        if old['id'].split(':')[0] in complete_days and old['id'] not in current_ids:
+            events.append(dict(old, mass_kg=0))
     source_state = 'ok' if states and all(s == 'ok' for s in states) else 'partial'
     payload = dict(schema_version=1, reference=reference, mock=False, source_state=source_state,
                    events=events, winds=archives, provenance=dict(
@@ -169,17 +178,25 @@ def run(data, durable, engine, reference, code_sha):
             shutil.copy2(durable/'state.json', tmp/'state.json')
         subprocess.run([str(engine.resolve()), '--input', str(tmp/'input.json'), '--state', str(tmp/'state.bin'), '--output', str(tmp/'output')], check=True)
         m = validate_output(tmp/'output')
+        staged_bytes=sum(p.stat().st_size for p in (tmp/'output').rglob('*') if p.is_file())
+        if staged_bytes > 20*1024*1024:
+            raise ValueError('Smoke output exceeds 20 MiB per-run budget; keep last good run')
         atomic_json(tmp/'output'/f"runs/{m['active_run_id']}/hotspots.geojson", hotspots)
         output = data/'smoke'
         output.mkdir(parents=True, exist_ok=True)
         run_path = f"runs/{m['active_run_id']}"
-        shutil.copytree(tmp/'output'/run_path, output/run_path, dirs_exist_ok=True)
+        if (output/run_path/'metadata.json').exists():
+            # Idempotent rerun: immutable files and original successful publication time.
+            m=load(output/run_path/'metadata.json')
+        else:
+            shutil.copytree(tmp/'output'/run_path, output/run_path)
         # Manifest is the final publication pointer, after immutable run files validate.
         atomic_json(output/'manifest.json', m)
         for name in ['state.bin','state.json']:
             shutil.copy2(tmp/name, durable/name)
         compressed = gzip.compress(json.dumps(archives, separators=(',', ':')).encode(), mtime=0)
         (durable/'winds.json.gz').write_bytes(compressed)
+        atomic_json(durable/'events.json', payload['events'])
         # Keep 3 recent immutable runs, not 73*unbounded runs in Pages.
         runs=sorted((output/'runs').iterdir(),key=lambda p:p.name,reverse=True)
         for old in runs[3:]:

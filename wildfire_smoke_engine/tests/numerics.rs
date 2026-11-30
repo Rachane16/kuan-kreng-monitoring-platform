@@ -107,7 +107,8 @@ fn mass_release_restart_idempotency_and_future_isolation() {
 }
 #[test]
 fn late_arrival_is_unresolved_not_released_twice() {
-    let i = input(0., 0.);
+    let mut i = input(0., 0.);
+    i.winds[0].frames.remove(0);
     let mut s = State::new(3600, true);
     s.reconcile(&i).unwrap();
     s.advance(7200, &i).unwrap();
@@ -166,4 +167,14 @@ fn checkpoint_corruption_rejected() {
     std::fs::write(&path, b"corrupt").unwrap();
     assert!(export::restore(&path).is_err());
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn late_arrival_replays_when_covered() {
+    let i = input(0., 0.);
+    let mut s = State::new(3600, true);
+    assert!(s.reconcile(&i).unwrap());
+    s.advance(3600, &i).unwrap();
+    assert!((s.balance()["released_kg"].as_f64().unwrap() - 36.).abs() < 1e-8);
+    assert_eq!(s.balance()["unresolved_kg"].as_f64().unwrap(), 0.);
 }

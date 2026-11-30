@@ -57,21 +57,28 @@ impl State {
             .events
             .iter()
             .any(|e| self.ledger.get(&e.id).is_some_and(|l| l.event != *e));
-        if revised {
-            let start = self
-                .ledger
-                .values()
-                .map(|l| l.event.start)
-                .chain(input.events.iter().map(|e| e.start))
-                .min()
-                .unwrap_or(self.origin)
-                .min(self.origin);
-            ensure!(
-                input.winds.iter().any(
-                    |w| w.frames[0].time <= start && w.frames.last().unwrap().time >= self.time
-                ),
-                "revision requires historical wind replay; keeping last good checkpoint"
-            );
+        let start = self
+            .ledger
+            .values()
+            .map(|l| l.event.start)
+            .chain(input.events.iter().map(|e| e.start))
+            .min()
+            .unwrap_or(self.origin)
+            .min(self.origin);
+        let covered = input
+            .winds
+            .iter()
+            .any(|w| w.frames[0].time <= start && w.frames.last().unwrap().time >= self.time);
+        let late = input
+            .events
+            .iter()
+            .any(|e| !self.ledger.contains_key(&e.id) && e.start < self.time);
+        ensure!(
+            !revised || covered,
+            "revision requires historical wind replay; keeping last good checkpoint"
+        );
+        let replayed = revised || late && covered;
+        if replayed {
             let mut all: BTreeMap<String, Event> = self
                 .ledger
                 .iter()
@@ -90,7 +97,7 @@ impl State {
                 self.add(e);
             }
         }
-        Ok(revised)
+        Ok(replayed)
     }
     fn add(&mut self, e: &Event) {
         let missed = (self.time - e.start).clamp(0, 86400) as f64 / 86400. * e.mass_kg;
@@ -117,6 +124,9 @@ impl State {
                     if in_domain(&input.winds, x, y) {
                         if end % 3600 == 0 {
                             p.path.push([x, y, end as f64]);
+                            if p.path.len() > 100 {
+                                p.path.remove(1);
+                            }
                         }
                         keep.push(p);
                     } else {
