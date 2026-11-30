@@ -67,3 +67,23 @@ pub fn exits(winds: &[Wind], lon: f64, lat: f64, time: f64, dt: f64) -> bool {
         !in_domain(winds, lon + dx * dt / 2., lat + dy * dt / 2.)
     })
 }
+
+/// Continuous coverage may span archived model runs; interpolation never mixes their endpoints.
+pub fn covers(winds: &[Wind], start: i64, end: i64) -> bool {
+    let mut intervals: Vec<(i64, i64)> = winds
+        .iter()
+        .map(|w| (w.frames[0].time, w.frames.last().unwrap().time))
+        .collect();
+    intervals.sort_unstable();
+    let mut cursor = start;
+    for (a, b) in intervals {
+        if a > cursor {
+            break;
+        }
+        cursor = cursor.max(b);
+        if cursor >= end {
+            return true;
+        }
+    }
+    false
+}

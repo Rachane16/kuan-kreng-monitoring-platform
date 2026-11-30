@@ -81,14 +81,16 @@ def prepare(data, durable, reference, code_sha):
     current = adapt_wind(wind)
     durable.mkdir(parents=True, exist_ok=True)
     archive_path = durable / 'winds.json.gz'
-    archives = json.loads(gzip.decompress(archive_path.read_bytes())) if archive_path.exists() else []
+    archives = [load(p) for p in sorted((durable/'wind').glob('*.json.gz'))] if (durable/'wind').exists() else (json.loads(gzip.decompress(archive_path.read_bytes())) if archive_path.exists() else [])
     # Keep earlier frames of the same run (current upstream uses a moving start).
     existing = next((w for w in archives if w['run'] == current['run']), None)
     if existing:
         merged = {f['time']: f for f in existing['frames']}
         merged.update({f['time']: f for f in current['frames']})
         current['frames'] = sorted(merged.values(), key=lambda f: f['time'])
-    archives = [w for w in archives if w['run'] != current['run'] and w['frames'][-1]['time'] >= reference - 96*3600]
+    # Old runs retain historical frames and one bracketing hour, not 72h of obsolete forecasts.
+    archives = [dict(w,frames=[f for f in w['frames'] if f['time']<=reference+3600]) for w in archives if w['run'] != current['run']]
+    archives = [w for w in archives if w['frames'] and w['frames'][-1]['time'] >= reference - 96*3600]
     archives.append(current)
     archives.sort(key=lambda w: timestamp(w['run']))
     events, states, files, hotspots = [], [], {}, []
@@ -209,8 +211,19 @@ def run(data, durable, engine, reference, code_sha):
         atomic_json(output/'manifest.json', m)
         for name in ['state.bin','state.json']:
             shutil.copy2(tmp/name, durable/name)
-        compressed = gzip.compress(json.dumps(archives, separators=(',', ':')).encode(), mtime=0)
-        (durable/'winds.json.gz').write_bytes(compressed)
+        # Per-model-run packs keep unchanged history immutable and reduce binary Git churn.
+        wind_dir=durable/'wind';wind_dir.mkdir(exist_ok=True)
+        retained=set()
+        for field in archives:
+            name=hashlib.sha256(field['run'].encode()).hexdigest()[:16]+'.json.gz'
+            retained.add(name)
+            compressed=gzip.compress(json.dumps(field,separators=(',',':')).encode(),mtime=0)
+            path=wind_dir/name
+            if not path.exists() or path.read_bytes()!=compressed:
+                path.write_bytes(compressed)
+        for old in wind_dir.glob('*.json.gz'):
+            if old.name not in retained:old.unlink()
+        if (durable/'winds.json.gz').exists():(durable/'winds.json.gz').unlink()
         atomic_json(durable/'events.json', payload['events'])
         # Keep 3 recent immutable runs, not 73*unbounded runs in Pages.
         runs=sorted((output/'runs').iterdir(),key=lambda p:p.name,reverse=True)
@@ -221,7 +234,7 @@ def run(data, durable, engine, reference, code_sha):
                    frames=len(m['frames']), status=m['status'], elapsed_seconds=time.perf_counter()-started,
                    checkpoint_sha256=hashlib.sha256((durable/'state.bin').read_bytes()).hexdigest(),
                    public_bytes=sum(p.stat().st_size for p in output.rglob('*') if p.is_file()),
-                   durable_bytes=sum(p.stat().st_size for p in durable.iterdir() if p.is_file()),
+                   durable_bytes=sum(p.stat().st_size for p in durable.rglob('*') if p.is_file()),
                    mass_balance=m['mass_balance'])
         atomic_json(durable/'last_success.json', stats)
         print(json.dumps(stats))
