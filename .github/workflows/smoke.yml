@@ -4,7 +4,9 @@ on:
   push:
     branches: [main, codex/smoke-phase2]
     paths: ['wildfire_smoke_engine/**', 'scripts/smoke_pipeline.py', '.github/workflows/smoke.yml']
-# Schedule is enabled after the two-run durable-state acceptance check.
+  schedule:
+    # Enabled after two successful preview runs restored durable Git checkpoints.
+    - cron: '25,55 * * * *'
 concurrency:
   group: kuan-kreng-platform-pages
   cancel-in-progress: false

@@ -178,6 +178,7 @@ def run(data, durable, engine, reference, code_sha):
             shutil.copy2(durable/'state.json', tmp/'state.json')
         subprocess.run([str(engine.resolve()), '--input', str(tmp/'input.json'), '--state', str(tmp/'state.bin'), '--output', str(tmp/'output')], check=True)
         m = validate_output(tmp/'output')
+        atomic_json(tmp/'output'/f"runs/{m['active_run_id']}/wind.json",load(data/'air/wind_gfs.json'))
         staged_bytes=sum(p.stat().st_size for p in (tmp/'output').rglob('*') if p.is_file())
         if staged_bytes > 20*1024*1024:
             raise ValueError('Smoke output exceeds 20 MiB per-run budget; keep last good run')

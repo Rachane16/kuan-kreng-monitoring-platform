@@ -296,7 +296,7 @@ function setView(view,initial=false){
   else document.querySelector('.insight-column').insertBefore(fireOptions,$('context-note'));
   const [eyebrow,title]=VIEWS[view];$('view-eyebrow').textContent=eyebrow;$('page-title').textContent=title;
   document.title=view==='overview'?'Kuan Kreng Monitoring Platform':title+' | Kuan Kreng Monitoring Platform';
-  for(const button of document.querySelectorAll('[data-view]')){const active=button.dataset.view===view;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}
+  for(const button of document.querySelectorAll('button[data-view]')){const active=button.dataset.view===view;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}
   $('workspace').hidden=false;$('date-toolbar').hidden=false;$('air-controls').hidden=view==='fire';
   if(!initial&&previous!=='smoke'&&view!=='smoke'){stationMap?.deactivate();$('show-air').checked=view!=='fire';$('show-fire').checked=view!=='air';$('show-hotspots').checked=view!=='air';}
   if(view==='smoke'){$('show-air').checked=false;$('show-fire').checked=false;$('show-wind').checked=true;stationMap?.deactivate();stopPlayback();}
@@ -354,7 +354,7 @@ async function init(){
     await stationMap.init();
     smokeController=KKSmoke.create({map,readJson,onTime:time=>{smokeTime=time;refresh();},onWind:on=>{$('show-wind').checked=on;renderV2Controls();writeUrl();},onHotspots:on=>{$('show-hotspots').checked=on;drawMap();},onNavigate:view=>{location.hash=view;setView(view);}});
     await smokeController.init();smokeController.setView(state.view,smokeTime||state.validTime);await loadDay();
-    document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.view;setView(b.dataset.view);}));
+    document.querySelectorAll('button[data-view]').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.view;setView(b.dataset.view);}));
     window.addEventListener('hashchange',()=>{const view=location.hash.slice(1);if(view==='about'){openAbout();writeUrl();return;}if(VIEWS[view]&&view!==state.view)setView(view);});
     $('date-input').addEventListener('change',()=>{stopPlayback();chooseDate($('date-input').value);});$('prev-day').addEventListener('click',()=>chooseDate(shift(state.date,-1)));$('next-day').addEventListener('click',()=>chooseDate(shift(state.date,1)));$('today-button').addEventListener('click',()=>chooseDate(D.thaiDay()));
     $('air-source').addEventListener('change',()=>{stationMap?.deactivate();state.airChoice=$('air-source').value;if(state.airChoice==='maiac'&&state.pollutant==='aod550'){state.pollutant='pm25';state.camsProduct='cams_et_pm25';}refresh(true);});$('air-view').addEventListener('change',()=>{state.airView=$('air-view').value;refresh();});
@@ -398,7 +398,7 @@ function selectedWindTime(){
   return state.date+'T'+hour+':00:00+07:00';
 }
 function windSource(){if(state.view==='smoke')return 'forecast';return GFSWind.selectSource({choice:windChoice,time:selectedWindTime(),interacted:windTimeWasChosen});}
-function activeWind(){return windSource()==='onedata'?data.oneDataWind:data.wind;}
+function activeWind(){if(state.view==='smoke')return smokeController?.wind||null;return windSource()==='onedata'?data.oneDataWind:data.wind;}
 function windTime(){if(state.view==='smoke')return smokeController?.time||null;return windSource()==='onedata'?data.oneDataWind?.frames[0]?.valid_time||null:selectedWindTime();}
 function renderV2Controls(){
   const isCams=airSelection.source==='cams',aod=state.pollutant==='aod550';
