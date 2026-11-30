@@ -15,3 +15,14 @@ Requested update after the V2 publication, 30 November 2026.
 Validation: 24 Python and 44 JavaScript regression tests, including OneData row orientation, units, root time/lead consistency, invalid vector rejection, exact-time sampling with no extrapolation, and the AOD palette. Browser review also covers source-specific latest dates, playback, dialogs, daily/hourly criteria, AOD removal, dust-only popup, responsive layout and light/dark themes.
 
 Original backups remain documented in [platform-v2-rollback.md](platform-v2-rollback.md). The previous published UI also remains at commit `6e29c44`.
+
+## Publication evidence
+
+Published to [the existing website](https://rachane16.github.io/kuan-kreng-monitoring-platform/) on 30 November 2026.
+
+- [Final development CI](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46439012798): passed, 24 Python + 44 JavaScript tests.
+- [Production ingestion, checks and Pages deployment](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46439180091): passed, including the real OneData sync.
+- Live browser: OneData field valid at 21:00 Thai, mirrored at 21:28 Thai; no console errors. Daily/hourly criteria, dismissible AOD legend, source-specific latest dates, dust popup, playback, status modal, three modes and 390px mobile checked.
+- Source data remains dimensionless for AOD; no dust/emission model was retrained or changed.
+- [Summary layout](previews/onedata-summary.jpg), [AOD legend and OneData wind](previews/onedata-aod.jpg), [mobile transport](previews/onedata-mobile.jpg).
+- Extra pre-update backup: [codex/before-onedata-ui](https://github.com/Rachane16/kuan-kreng-monitoring-platform/tree/codex/before-onedata-ui). Existing V2/original backups remain untouched.
