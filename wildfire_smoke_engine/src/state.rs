@@ -1,0 +1,197 @@
+use crate::{
+    ingest::{Event, Input},
+    interpolation::{in_domain, step},
+    CONFIG,
+};
+use anyhow::{ensure, Result};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Ledger {
+    pub event: Event,
+    pub accounted_until: i64,
+    pub released_kg: f64,
+    pub unresolved_kg: f64,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Puff {
+    pub event_id: String,
+    pub mass_kg: f64,
+    pub lon: f64,
+    pub lat: f64,
+    pub released: i64,
+    pub path: Vec<[f64; 3]>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct State {
+    pub schema_version: u32,
+    pub config: String,
+    pub mock: bool,
+    pub origin: i64,
+    pub time: i64,
+    pub ledger: BTreeMap<String, Ledger>,
+    pub puffs: Vec<Puff>,
+    pub exported_kg: f64,
+}
+impl State {
+    pub fn new(time: i64, mock: bool) -> Self {
+        Self {
+            schema_version: 1,
+            config: CONFIG.into(),
+            mock,
+            origin: time,
+            time,
+            ledger: BTreeMap::new(),
+            puffs: vec![],
+            exported_kg: 0.,
+        }
+    }
+    pub fn reconcile(&mut self, input: &Input) -> Result<bool> {
+        ensure!(
+            self.schema_version == 1 && self.config == CONFIG && self.mock == input.mock,
+            "checkpoint incompatible"
+        );
+        ensure!(input.reference >= self.time, "reference before checkpoint");
+        let revised = input
+            .events
+            .iter()
+            .any(|e| self.ledger.get(&e.id).is_some_and(|l| l.event != *e));
+        if revised {
+            let start = self
+                .ledger
+                .values()
+                .map(|l| l.event.start)
+                .chain(input.events.iter().map(|e| e.start))
+                .min()
+                .unwrap_or(self.origin)
+                .min(self.origin);
+            ensure!(
+                input.winds.iter().any(
+                    |w| w.frames[0].time <= start && w.frames.last().unwrap().time >= self.time
+                ),
+                "revision requires historical wind replay; keeping last good checkpoint"
+            );
+            let mut all: BTreeMap<String, Event> = self
+                .ledger
+                .iter()
+                .map(|(id, l)| (id.clone(), l.event.clone()))
+                .collect();
+            for e in &input.events {
+                all.insert(e.id.clone(), e.clone());
+            }
+            *self = Self::new(start, self.mock);
+            for e in all.values() {
+                self.add(e);
+            }
+        }
+        for e in &input.events {
+            if !self.ledger.contains_key(&e.id) {
+                self.add(e);
+            }
+        }
+        Ok(revised)
+    }
+    fn add(&mut self, e: &Event) {
+        let missed = (self.time - e.start).clamp(0, 86400) as f64 / 86400. * e.mass_kg;
+        self.ledger.insert(
+            e.id.clone(),
+            Ledger {
+                event: e.clone(),
+                accounted_until: self.time.max(e.start),
+                released_kg: 0.,
+                unresolved_kg: missed,
+            },
+        );
+    }
+    pub fn advance(&mut self, target: i64, input: &Input) -> Result<()> {
+        ensure!(target >= self.time, "backward integration");
+        while self.time < target {
+            let end = (self.time + 300).min(target);
+            let dt = (end - self.time) as f64;
+            let mut keep = Vec::with_capacity(self.puffs.len());
+            for mut p in self.puffs.drain(..) {
+                if let Some((x, y)) = step(&input.winds, p.lon, p.lat, self.time as f64, dt) {
+                    p.lon = x;
+                    p.lat = y;
+                    if in_domain(&input.winds, x, y) {
+                        if end % 3600 == 0 {
+                            p.path.push([x, y, end as f64]);
+                        }
+                        keep.push(p);
+                    } else {
+                        self.exported_kg += p.mass_kg;
+                    }
+                } else if !in_domain(&input.winds, p.lon, p.lat) {
+                    self.exported_kg += p.mass_kg;
+                } else {
+                    anyhow::bail!(
+                        "missing meteorology at integration time {}; checkpoint not committed",
+                        self.time
+                    );
+                }
+            }
+            self.puffs = keep;
+            if end % 600 == 0 || end == target {
+                for (id, l) in &mut self.ledger {
+                    let a = l.accounted_until.max(l.event.start);
+                    let b = end.min(l.event.start + 86400);
+                    if b > a {
+                        let mass = (b - a) as f64 / 86400. * l.event.mass_kg;
+                        // Mid-interval release, advected to interval end with RK2.
+                        let t = (a + b) as f64 / 2.;
+                        if let Some((lon, lat)) =
+                            step(&input.winds, l.event.lon, l.event.lat, t, end as f64 - t)
+                        {
+                            l.released_kg += mass;
+                            if in_domain(&input.winds, lon, lat) {
+                                self.puffs.push(Puff {
+                                    event_id: id.clone(),
+                                    mass_kg: mass,
+                                    lon,
+                                    lat,
+                                    released: t as i64,
+                                    path: vec![
+                                        [l.event.lon, l.event.lat, t],
+                                        [lon, lat, end as f64],
+                                    ],
+                                });
+                            } else {
+                                self.exported_kg += mass;
+                            }
+                        } else {
+                            l.unresolved_kg += mass;
+                        }
+                        l.accounted_until = b;
+                    }
+                }
+            }
+            self.time = end;
+        }
+        self.verify()
+    }
+    pub fn balance(&self) -> serde_json::Value {
+        let released: f64 = self.ledger.values().map(|l| l.released_kg).sum();
+        let airborne: f64 = self.puffs.iter().map(|p| p.mass_kg).sum();
+        let unresolved: f64 = self.ledger.values().map(|l| l.unresolved_kg).sum();
+        let total: f64 = self.ledger.values().map(|l| l.event.mass_kg).sum();
+        serde_json::json!({"scenario_mass_kg":total,"released_kg":released,"airborne_kg":airborne,"exported_kg":self.exported_kg,"deposited_kg":0.,"pruned_kg":0.,"unresolved_kg":unresolved,"pending_kg":(total-released-unresolved).max(0.),"residual_kg":released-airborne-self.exported_kg})
+    }
+    pub fn verify(&self) -> Result<()> {
+        let b = self.balance();
+        let r = b["residual_kg"].as_f64().unwrap();
+        let released = b["released_kg"].as_f64().unwrap();
+        ensure!(
+            r.is_finite() && r.abs() < 1e-7 * released.max(1.),
+            "mass imbalance"
+        );
+        ensure!(
+            self.puffs.iter().all(|p| p.mass_kg.is_finite()
+                && p.mass_kg > 0.
+                && p.lon.is_finite()
+                && p.lat.is_finite()),
+            "invalid puff"
+        );
+        Ok(())
+    }
+}

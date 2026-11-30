@@ -9,3 +9,7 @@ node_modules/
 *.log
 web/data/.sync-*/
 web/data/.*-backup/
+wildfire_smoke_engine/target/
+.smoke-state/
+.smoke-state-checkout/
+before-restart.bin

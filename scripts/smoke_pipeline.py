@@ -1,0 +1,208 @@
+"""Adapt pinned Phase 1 data, run Rust, validate and atomically publish smoke.
+
+No external science API calls: uses the shared verified upstream snapshots.
+Durable .smoke-state belongs on the smoke-state branch, never Pages/cache.
+"""
+from __future__ import annotations
+import argparse
+from datetime import datetime, timezone, timedelta
+import gzip
+import hashlib
+import json
+import math
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+
+
+def timestamp(s):
+    d = datetime.fromisoformat(s.replace('Z', '+00:00'))
+    if d.utcoffset() is None:
+        raise ValueError('Timestamp must include timezone')
+    return int(d.timestamp())
+
+
+def load(p):
+    return json.loads(p.read_text(encoding='utf-8'))
+
+
+def atomic_json(p, obj):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix('.pending')
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')
+    tmp.replace(p)
+
+
+def adapt_wind(w):
+    if w.get('unit') != 'm/s' or w.get('height_m') != 10:
+        raise ValueError('Require validated 10m m/s U/V')
+    if w.get('dataset_id') != 'noaa_gfs_10m_wind':
+        raise ValueError('This adapter requires the verified NOAA Phase 1 contract')
+    # Any Open-Meteo adapter must validate its own units/axes/run first; never relabel.
+    return dict(run=w['model_run_time'], latitudes=w['latitudes'], longitudes=w['longitudes'],
+                frames=[dict(time=timestamp(f['valid_time']), u=f['u'], v=f['v']) for f in w['frames']])
+
+
+def adapt_events(day):
+    if day.get('model_id') != 'full_grid_1km_v1':
+        raise ValueError('Unknown emission method')
+    events, seen = [], set()
+    for f in day['by_source']['ALL']['cells']['features']:
+        p = f['properties']
+        # Stable event identity deliberately excludes upstream content/retrieval hashes.
+        identity = f"{day['date']}:{p['grid_id']}:uniform24h_including_peat_v1"
+        if identity in seen:
+            raise ValueError('Duplicate ALL grid/day')
+        seen.add(identity)
+        mass = p['emission_kg']  # Includes peat exactly as existing fuel-specific scenario.
+        if not isinstance(mass, (int, float)) or not math.isfinite(mass) or mass < 0:
+            raise ValueError('Invalid emission mass')
+        total = sum(x['emission_kg'] for x in p['fuels'])
+        if not math.isclose(mass, total, abs_tol=1e-6):
+            raise ValueError('Fuel mass does not match cell total')
+        # Existing source grid is UTM 47N; centroid in native metric coordinates.
+        from shapely.geometry import shape
+        from shapely.ops import transform
+        from pyproj import Transformer
+        to_utm = Transformer.from_crs(4326, 32647, always_xy=True).transform
+        to_ll = Transformer.from_crs(32647, 4326, always_xy=True).transform
+        point = transform(to_utm, shape(f['geometry'])).centroid
+        lon, lat = to_ll(point.x, point.y)
+        events.append(dict(id=identity, grid_id=p['grid_id'], start=timestamp(p['first_acquired_utc']),
+                           mass_kg=mass, lon=lon, lat=lat))
+    return events
+
+
+def prepare(data, durable, reference, code_sha):
+    manifest = load(data / 'manifest.json')
+    wind = load(data / 'air/wind_gfs.json')
+    current = adapt_wind(wind)
+    durable.mkdir(parents=True, exist_ok=True)
+    archive_path = durable / 'winds.json.gz'
+    archives = json.loads(gzip.decompress(archive_path.read_bytes())) if archive_path.exists() else []
+    # Keep earlier frames of the same run (current upstream uses a moving start).
+    existing = next((w for w in archives if w['run'] == current['run']), None)
+    if existing:
+        merged = {f['time']: f for f in existing['frames']}
+        merged.update({f['time']: f for f in current['frames']})
+        current['frames'] = sorted(merged.values(), key=lambda f: f['time'])
+    archives = [w for w in archives if w['run'] != current['run'] and w['frames'][-1]['time'] >= reference - 96*3600]
+    archives.append(current)
+    archives.sort(key=lambda w: timestamp(w['run']))
+    events, states, files, hotspots = [], [], {}, []
+    # Reconcile revisions of recent independent daily scenarios, never resurrect Sept fires in Nov wind.
+    dates = load(data / 'fire/index.json')['dates']
+    start = datetime.fromtimestamp(reference-96*3600, timezone.utc).date().isoformat()
+    stop = datetime.fromtimestamp(reference, timezone.utc).astimezone(timezone(timedelta(hours=7))).date().isoformat()
+    for date in dates:
+        if not start <= date <= stop:
+            continue
+        path = data / f'fire/daily/{date}.json'
+        day = load(path)
+        events.extend(adapt_events(day))
+        if date == stop:
+            states.append(day['data_state'])
+        files[date] = hashlib.sha256(path.read_bytes()).hexdigest()
+        hotspots.extend(day['hotspots']['features'])
+    source_state = 'ok' if states and all(s == 'ok' for s in states) else 'partial'
+    payload = dict(schema_version=1, reference=reference, mock=False, source_state=source_state,
+                   events=events, winds=archives, provenance=dict(
+                       code_sha=code_sha,
+                       air_commit=manifest['sources']['air']['commit_sha'],
+                       fire_commit=manifest['sources']['fire']['commit_sha'],
+                       emission_files_sha256=files,
+                       wind_content_sha256=wind['content_sha256'],
+                       wind_model_run_time=wind['model_run_time'],
+                       wind_retrieved_at_utc=wind['retrieved_at_utc'],
+                       native_resolution_degrees=wind['native_resolution_degrees'],
+                       first_available_wind_utc=datetime.fromtimestamp(min(w['frames'][0]['time'] for w in archives), timezone.utc).isoformat()))
+    return payload, archives, dict(type='FeatureCollection', features=hotspots)
+
+
+def validate_output(root):
+    m = load(root / 'manifest.json')
+    if m['schema_version'] != 1 or m['mock'] or m['scientific_mode'] != 'trajectory_only' or m['concentration_available']:
+        raise ValueError('Invalid production scientific mode')
+    base = timestamp(m['reference_time_utc'])
+    if not 1 <= len(m['frames']) <= 73:
+        raise ValueError('Invalid forecast length')
+    for i, f in enumerate(m['frames']):
+        if f['forecast_hour'] != i or timestamp(f['valid_time_utc']) != base + i*3600:
+            raise ValueError('Frame time mismatch')
+        for key in ['concentration_path', 'trajectory_path']:
+            p = root / f[key]
+            if not p.resolve().is_relative_to(root.resolve()):
+                raise ValueError('Unsafe frame path')
+            fc = load(p)
+            if fc['type'] != 'FeatureCollection' or not isinstance(fc['features'], list):
+                raise ValueError('Invalid GeoJSON')
+            if key == 'concentration_path' and fc['features']:
+                raise ValueError('Unvalidated concentration polygon')
+            for item in fc['features']:
+                if item['geometry']['type'] != 'LineString' or len(item['geometry']['coordinates']) < 2:
+                    raise ValueError('Invalid trajectory geometry')
+                props = item['properties']
+                if timestamp(props['valid_time_utc']) != base+i*3600:
+                    raise ValueError('Trajectory time mismatch')
+                if len(props['point_times_utc']) != len(item['geometry']['coordinates']):
+                    raise ValueError('Trajectory vertex times missing')
+                for lon, lat in item['geometry']['coordinates']:
+                    if not math.isfinite(lon+lat) or not -180 <= lon <= 180 or not -90 <= lat <= 90:
+                        raise ValueError('Invalid WGS84')
+        b=f['mass_balance']
+        if abs(b['residual_kg']) > max(1, b['released_kg'])*1e-7:
+            raise ValueError('Mass balance')
+    return m
+
+
+def run(data, durable, engine, reference, code_sha):
+    started = time.perf_counter()
+    payload, archives, hotspots = prepare(data, durable, reference, code_sha)
+    with tempfile.TemporaryDirectory(prefix='smoke-', dir=data.parent.parent) as tmp:
+        tmp = Path(tmp)
+        atomic_json(tmp/'input.json', payload)
+        # Engine may only mutate staging. Failed integration/validation leaves checkpoint intact.
+        if (durable/'state.bin').exists():
+            shutil.copy2(durable/'state.bin', tmp/'state.bin')
+            shutil.copy2(durable/'state.json', tmp/'state.json')
+        subprocess.run([str(engine.resolve()), '--input', str(tmp/'input.json'), '--state', str(tmp/'state.bin'), '--output', str(tmp/'output')], check=True)
+        m = validate_output(tmp/'output')
+        atomic_json(tmp/'output'/f"runs/{m['active_run_id']}/hotspots.geojson", hotspots)
+        output = data/'smoke'
+        output.mkdir(parents=True, exist_ok=True)
+        run_path = f"runs/{m['active_run_id']}"
+        shutil.copytree(tmp/'output'/run_path, output/run_path, dirs_exist_ok=True)
+        # Manifest is the final publication pointer, after immutable run files validate.
+        atomic_json(output/'manifest.json', m)
+        for name in ['state.bin','state.json']:
+            shutil.copy2(tmp/name, durable/name)
+        compressed = gzip.compress(json.dumps(archives, separators=(',', ':')).encode(), mtime=0)
+        (durable/'winds.json.gz').write_bytes(compressed)
+        # Keep 3 recent immutable runs, not 73*unbounded runs in Pages.
+        runs=sorted((output/'runs').iterdir(),key=lambda p:p.name,reverse=True)
+        for old in runs[3:]:
+            if old.name != m['active_run_id']:
+                shutil.rmtree(old)
+        stats=dict(run_id=m['active_run_id'], reference_time_utc=m['reference_time_utc'],
+                   frames=len(m['frames']), status=m['status'], elapsed_seconds=time.perf_counter()-started,
+                   checkpoint_sha256=hashlib.sha256((durable/'state.bin').read_bytes()).hexdigest(),
+                   public_bytes=sum(p.stat().st_size for p in output.rglob('*') if p.is_file()),
+                   durable_bytes=sum(p.stat().st_size for p in durable.iterdir() if p.is_file()),
+                   mass_balance=m['mass_balance'])
+        atomic_json(durable/'last_success.json', stats)
+        print(json.dumps(stats))
+        return stats
+
+
+if __name__ == '__main__':
+    p=argparse.ArgumentParser()
+    p.add_argument('--data',type=Path,default=Path('web/data'))
+    p.add_argument('--durable',type=Path,default=Path('.smoke-state'))
+    p.add_argument('--engine',type=Path,default=Path('wildfire_smoke_engine/target/release/wildfire_smoke_engine'))
+    p.add_argument('--reference',help='UTC ISO; default actual current UTC hour')
+    a=p.parse_args()
+    ref=timestamp(a.reference) if a.reference else int(datetime.now(timezone.utc).timestamp())//3600*3600
+    code=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+    run(a.data,a.durable,a.engine,ref,code)
