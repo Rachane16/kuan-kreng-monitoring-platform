@@ -1,7 +1,8 @@
 /* Backwards-compatible adapter. Legacy ADS provenance stays on legacy rows. */
 (function(root){
  'use strict';
- const products={cams_et_pm25:'CAMS · Extra Trees',cams_direct_pm25:'CAMS · Direct PM₂.₅',cams_aod550:'CAMS · AOD 550 nm'};
+ const products={cams_et_pm25:'CAMS · PM₂.₅',cams_direct_pm25:'CAMS · Direct PM₂.₅',cams_aod550:'CAMS · AOD 550 nm'};
+ const displayProducts={cams_et_pm25:products.cams_et_pm25,cams_aod550:products.cams_aod550};
  function adapt(legacy,v2,product='cams_et_pm25'){
   if(!products[product])throw Error('Invalid CAMS product');
   const selected=v2?.datasets?.[product];
@@ -24,5 +25,5 @@
   const wind=snapshot.dataset_id==='noaa_gfs_10m_wind',runAge=(+new Date(now)-Date.parse(snapshot.model_run_time))/3600000;
   return {state:!Number.isFinite(retrieved)||outside?'missing':ageHours>(wind?8:18)||wind&&runAge>15?'stale':'current',ageHours};
  }
- const api={adapt,timeline,freshness,products};if(typeof module==='object'&&module.exports)module.exports=api;else root.ForecastData=api;
+ const api={adapt,timeline,freshness,products,displayProducts};if(typeof module==='object'&&module.exports)module.exports=api;else root.ForecastData=api;
 })(typeof globalThis==='undefined'?this:globalThis);

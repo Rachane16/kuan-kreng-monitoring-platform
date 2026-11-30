@@ -10,7 +10,7 @@
 เพิ่ม `cams_v2.json` และ `wind_gfs.json` เป็น atomic snapshots ที่แยกจาก ADS legacy แต่ละชุดมี valid time และ provenance เว็บไซต์เลือกเวลาเดียวกันผ่าน timeline ปัจจุบันถึง +72h ถ้าไม่มีข้อมูลชั่วโมงนั้นจะแสดงไม่มีข้อมูล ไม่ใช้ nearest hour อื่นแทน Wind ใช้ U/V จริงโดย renderer ประยุกต์แนวทางจาก RMWeather
 
 ## 4. Modified repositories and files
-เว็บไซต์หลัก: `web/app.js`, `index.html`, `v2.css`, `charts.js`, `model.js`, `data-utils.js`, `map-controls.js`, `forecast-model.js`, `wind.js`, `scripts/sync_data.py`, tests และ workflows
+เว็บไซต์หลัก: `web/app.js`, `index.html`, `v2.css`, `refinements.css`, `ui-preferences.js`, `charts.js`, `model.js`, `data-utils.js`, `map-controls.js`, `forecast-model.js`, `wind.js`, `scripts/sync_data.py`, tests และ workflows
 Upstream: `cams/open_meteo.py`, `gfs_wind.py`, `verify_model.py`, `prune_cache.py`, MAIAC cache/provisional refresh, tests และ workflows
 RMWeather และ grid-emission ใช้ตรวจอ้างอิง ไม่มีการแก้ source ของสองโปรเจคนี้
 
@@ -29,7 +29,7 @@ CAMS Global ต้นทางทุก 3 ชั่วโมง; Open-Meteo ส�
 Daily ET = ET(mean AOD ครบ 24 ชั่วโมง) ต่างจาก mean(ET รายชั่วโมง) ค่า PM₁/PM₀.₁ คงสมการเดิมและค่าลบเป็น NoData
 
 ## 9. Direct CAMS PM₂.₅ integration
-Direct อ่าน `pm2_5` µg/m³ จาก API โดยไม่ผ่าน Extra Trees แยก dataset ID และตัวเลือกชัดเจน ไม่ fallback ไป ET เมื่อ Direct ไม่มีข้อมูล AOD แสดงไม่มีหน่วยและไม่ใช้คำอธิบายสุขภาพของ PM₂.₅
+Direct อ่าน `pm2_5` µg/m³ จาก API โดยไม่ผ่าน Extra Trees และยังคงข้อมูลต้นทางไว้ใน backend เพื่อรักษาประวัติ ตามคำขอล่าสุดนำตัวเลือก Direct ออกจากเว็บไซต์แล้ว เหลือ PM₂.₅ (โมเดลเดิม เป็นค่าเริ่มต้น) กับ AOD 550 nm เท่านั้น ลิงก์เก่าที่ระบุ Direct จะกลับไปชุดเริ่มต้น AOD ไม่มีหน่วยและไม่ใช้คำอธิบายสุขภาพของ PM₂.₅
 
 ## 10. NOAA GFS wind integration
 ดึง GRIB subset จริงเฉพาะ 98–103°E, 5–11°N ระดับ 10 เมตร UGRD/VGRD, 0.25°, 25×21 native points ตรวจ units/level/run/lead/grid orientation จาก GRIB ก่อนเขียน snapshot ตรวจว่า lead สุดท้ายเผยแพร่แล้วก่อนเลือกรอบล่าสุด ใช้หนึ่งรอบต่อ snapshot
@@ -49,20 +49,22 @@ API availability และ GitHub schedule อาจมี latency ไม่ร�
 Main platform คง sync ทุก 30 นาที พร้อม pin source commit/ตรวจ Git blob hash และตรวจทั้ง batch ก่อนสลับข้อมูล Workflow production จำกัด main; branch validation ไม่มี Pages deploy และ artifact อยู่ 7 วัน ตารางใหม่จะเริ่มหลัง merge เท่านั้น
 
 ## 14. Actual test results
-- Main platform: Python 22 tests ผ่าน; JavaScript 41 tests ผ่าน รวม exact-time/missing, Direct ไม่ fallback, wind U/V/direction/interpolation/orientation, native snapshot, hotspot cap และ stale timestamps
+- Main platform: Python 22 tests ผ่าน; JavaScript 42 tests ผ่าน รวม exact-time/missing, Direct ไม่ fallback, wind U/V/direction/interpolation/orientation, native snapshot, hotspot cap และ stale timestamps
 - CI ของเว็บไซต์หลังรวม main และโลโก้ใหม่ผ่าน: [46387419993](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46387419993) และรอบแก้ playback สุดท้าย [46388199097](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46388199097)
 - Upstream local: Python 27 tests ผ่าน โดย 1 รายการข้ามเพราะไม่มี HDF dependency; JavaScript 10 tests ผ่าน CI ติดตั้ง dependency จริงและตรวจ inference/API แยกต่างหาก
-- Browser จริง: ทั้งสามโหมด, CAMS ET/Direct/AOD, +72h, ไม่มีข้อมูลไฟอนาคต, Wind popup, basemap switching โดยคงเวลา/ลม, compact drawer และมือถือ 390×844 ไม่ล้นแนวนอน
-- CSV ดาวน์โหลดจริง 5 แถว มี dataset/provider/time/U/V/speed/direction/run/retrieval ตรวจไฟล์ที่ดาวน์โหลดแล้ว
-- เครื่องมือดาวน์โหลดใน Chrome ขาดการเชื่อมต่อระหว่างตรวจ จึงทดสอบส่วนที่เหลือต่อใน browser ภายในแอปสำเร็จ
+- Browser รอบล่าสุด: ทั้งสามโหมด, เมนู PM₂.₅/AOD, โหมดมืดจำค่าหลังรีโหลด, นาฬิกาไทยเดินจริง, ปุ่มสถานะข้อมูล และมือถือ 390×844 ไม่ล้นแนวนอน ไม่มี console error
+- คลิกผืนสี CAMS จริง: กริด E622000_N0886000 ณ 30 พ.ย. 2569 16:00 น. แสดง PM₂.₅ 10.65 µg/m³ และลม 0.84 m/s จาก 61° กล่องค่าเฉลี่ยหลบเมื่อ popup เปิด
+- กราฟไฟตัดวัน missing ออก เก็บศูนย์ที่ตรวจแล้วและข้อมูลบางส่วนไว้ มี regression ครอบคลุม zero/null/NaN/missing
+- นำปุ่มและโค้ดส่งออก CSV ออกจากเว็บไซต์ตามคำขอล่าสุด
 
 ## 15. Screenshots and preview
 เปิดรุ่นทดลองบนเครื่อง: http://127.0.0.1:18943/
-- [Desktop overview](previews/desktop-overview.jpg)
-- [Desktop map controls](previews/desktop-map-tools.jpg)
-- [Desktop charts](previews/desktop-charts.jpg)
-- [Mobile navigation](previews/mobile-navigation.jpg)
-- [Mobile map controls](previews/mobile-map-tools.jpg)
+- [Desktop light](previews/desktop-light-r2.jpg)
+- [Desktop dark](previews/desktop-dark-r2.jpg)
+- [Charts dark](previews/desktop-charts-r2.jpg)
+- [Map popup](previews/map-popup-r2.jpg)
+- [Mobile light](previews/mobile-light-r2.jpg)
+- [Mobile dark](previews/mobile-dark-r2.jpg)
 เปลี่ยนโลโก้ sidebar เป็นไฟล์ PNG โปร่งใสที่ผู้ใช้ให้มา โดยเก็บต้นฉบับภาพเหมือนเดิมและปรับขนาดตามหน้าจอ ใช้ Sarabun ที่โฮสต์ในโปรเจค น้ำหนัก 400/500/600/700 หัวข้อและตัวเลขมีลำดับชัดเจน ปุ่ม/คำอธิบายใช้ขนาดเหมาะกับหน้าจอ กราฟเตี้ยลง แสดงค่ากำกับ จุดความร้อนเป็นค่าเริ่มต้น แกนเพิ่มทีละ 2 จนถึง 15 และแยกกลุ่ม >15 โดยยังแสดงค่าจริง
 
 ## 16. API usage and estimated cost
@@ -90,3 +92,12 @@ Draft PR: [เว็บไซต์หลัก #1](https://github.com/Rachane16
 
 ## 20. Readiness for Rust smoke dispersion
 พร้อมส่ง native hourly U/V, grid axes/orientation, run/lead/valid times, units, clipped area และ source provenance ให้ engine อื่น ยังต้องออกแบบ emission rates/injection height/vertical wind/turbulence/deposition และตรวจแบบจำลองเพิ่มเติม การปล่อยฝุ่นรายวันแบบสมมติเผาเต็มกริดไม่ใช่ emission rate จริงสำหรับการพยากรณ์ควัน
+
+## 21. Latest UI review — nine requested refinements
+ขยาย sidebar เป็น 292px บน desktop จัดปุ่มเวลาลัด 3 คอลัมน์สองแถว ตัดแถบย้อนหลังออก แต่คงปฏิทิน/ก่อนหน้า/ถัดไป/วันล่าสุด/กลับวันนี้ ลดขนาดบัตรสรุป ตัวเลข และคำอธิบายให้ได้สัดส่วน ใช้ Sarabun 400/500/600/700 ตามหน้าที่
+
+กราฟไฟแสดงเฉพาะวันที่มีค่าจริง เปิดลมเป็นค่าเริ่มต้น (ยังเคารพ wind=0 ที่ผู้ใช้ปิดไว้) เมนู CAMS เริ่ม PM₂.₅ และไม่มี Direct/CSV บนเว็บไซต์ คลิกผืนสีเพื่อดูข้อมูลได้ และไม่ให้กล่องค่าเฉลี่ยบัง popup
+
+ลบคำโปรยใต้ชื่อหน้าทั้งสามโหมด แสดงนาฬิกาปัจจุบันประเทศไทยแทนเวลาซิงก์ด้านบน โดยย้ายเวลาซิงก์จริงไปสถานะข้อมูล เพิ่มปุ่ม light/dark ที่บันทึกเฉพาะความชอบในเครื่อง ปรับสีแผนที่ฐานที่สว่างในโหมดมืดโดยไม่เปลี่ยนชุดข้อมูลหรือแผนที่ที่เลือก
+
+ออกแบบแผงชั้นข้อมูลและไฟ/เชื้อเพลิงใหม่ด้วยไอคอน แถวเลือกที่ชัดเจน และจำนวนชั้นข้อมูลที่เปิด ทดสอบบน desktop 1440×1000 และ mobile 390×844 แล้ว

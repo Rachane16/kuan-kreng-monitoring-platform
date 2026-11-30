@@ -52,6 +52,7 @@ jobs:
           node --check web/app.js
           node --check web/map-controls.js
           node --check web/wind.js
+          node --check web/ui-preferences.js
           node --check web/forecast-model.js
           node --check web/station-map.js
           node --check web/station-live.js

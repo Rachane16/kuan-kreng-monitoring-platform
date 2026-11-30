@@ -2,6 +2,7 @@
 (function(root){
   'use strict';
   const NS='http://www.w3.org/2000/svg';
+  const availableRows=rows=>rows.filter(row=>Number.isFinite(row.value)&&row.value>=0&&row.state!=='missing');
   function layout(rows,width=720,height=240,count=false){
     const left=count?88:57,right=18,top=25,base=height-38,inner=width-left-right;
     const observed=rows.map(r=>r.value).filter(v=>Number.isFinite(v)&&v>=0);
@@ -13,6 +14,7 @@
   function svg(tag,attrs={},text){const el=document.createElementNS(NS,tag);for(const [key,value]of Object.entries(attrs))el.setAttribute(key,value);if(text!==undefined)el.textContent=text;return el;}
   function render(holder,rows,{unit='',selectedDate='',color='#6f9e69',onSelect=()=>{},onInspect=()=>{},dateText=d=>d,format=n=>String(n)}={}){
     holder.replaceChildren();
+    if(!rows.length){const empty=document.createElement('p');empty.className='chart-empty';empty.textContent='ไม่มีข้อมูลในช่วงที่เลือก';holder.append(empty);return;}
     const width=Math.max(420,holder.clientWidth,rows.length*26),height=204,l=layout(rows,width,height,unit==='รายการ');
     const axis=svg('svg',{width:l.left,height,viewBox:`0 0 ${l.left} ${height}`,class:'plot-y-axis','aria-hidden':'true'});
     const chart=svg('svg',{width,height,viewBox:`0 0 ${width} ${height}`,role:'group','aria-label':holder.getAttribute('aria-label')||'กราฟข้อมูลรายวัน'});
@@ -43,5 +45,5 @@
     const selected=l.points.find(p=>p.date===selectedDate);scroll.scrollLeft=selected?Math.max(0,selected.x-holder.clientWidth*.65):Math.max(0,width-holder.clientWidth);
   }
   function select(holder,date){for(const point of holder.querySelectorAll('.drop-point')){const active=point.dataset.date===date;point.classList.toggle('selected',active);point.setAttribute('aria-pressed',String(active));const circle=point.querySelector('circle');if(circle)circle.setAttribute('r',active?'4.5':'3.3');}}
-  const api={layout,render,select};if(typeof module==='object'&&module.exports)module.exports=api;else root.DropLineChart=api;
+  const api={layout,render,select,availableRows};if(typeof module==='object'&&module.exports)module.exports=api;else root.DropLineChart=api;
 })(typeof globalThis==='undefined'?this:globalThis);

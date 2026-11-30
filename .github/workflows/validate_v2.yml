@@ -27,6 +27,7 @@ jobs:
           node --check web/map-controls.js
           node --check web/forecast-model.js
           node --check web/wind.js
+          node --check web/ui-preferences.js
       - name: Package reviewable static preview (no Pages deploy)
         uses: actions/upload-artifact@v4
         with:
