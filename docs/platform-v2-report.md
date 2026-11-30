@@ -50,6 +50,7 @@ Main platform คง sync ทุก 30 นาที พร้อม pin source c
 
 ## 14. Actual test results
 - Main platform: Python 22 tests ผ่าน; JavaScript 42 tests ผ่าน รวม exact-time/missing, Direct ไม่ fallback, wind U/V/direction/interpolation/orientation, native snapshot, hotspot cap และ stale timestamps
+- CI รอบปรับหน้าตาล่าสุดผ่านทั้ง regression/syntax และการสร้าง preview artifact: [46396048923](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46396048923) บน commit `72d6677`
 - CI ของเว็บไซต์หลังรวม main และโลโก้ใหม่ผ่าน: [46387419993](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46387419993) และรอบแก้ playback สุดท้าย [46388199097](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46388199097)
 - Upstream local: Python 27 tests ผ่าน โดย 1 รายการข้ามเพราะไม่มี HDF dependency; JavaScript 10 tests ผ่าน CI ติดตั้ง dependency จริงและตรวจ inference/API แยกต่างหาก
 - Browser รอบล่าสุด: ทั้งสามโหมด, เมนู PM₂.₅/AOD, โหมดมืดจำค่าหลังรีโหลด, นาฬิกาไทยเดินจริง, ปุ่มสถานะข้อมูล และมือถือ 390×844 ไม่ล้นแนวนอน ไม่มี console error
