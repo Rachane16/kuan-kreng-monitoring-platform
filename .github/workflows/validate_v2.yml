@@ -1,7 +1,7 @@
 name: Verify V2 platform preview
 on:
   push:
-    branches: [codex/platform-v2]
+    branches: [codex/platform-v2, codex/onedata-ui]
     paths: ['web/**', 'scripts/**', 'tests/**', '.github/workflows/validate_v2.yml']
   workflow_dispatch:
 permissions:

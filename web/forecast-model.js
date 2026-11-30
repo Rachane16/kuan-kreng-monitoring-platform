@@ -22,7 +22,7 @@
   if(!snapshot)return {state:'missing',ageHours:null};
   const retrieved=Date.parse(snapshot.retrieved_at_utc),ageHours=(+new Date(now)-retrieved)/3600000;
   const outside=+new Date(time)<Date.parse(snapshot.window_start_utc)||+new Date(time)>Date.parse(snapshot.window_end_utc);
-  const wind=snapshot.dataset_id==='noaa_gfs_10m_wind',runAge=(+new Date(now)-Date.parse(snapshot.model_run_time))/3600000;
+  const wind=['noaa_gfs_10m_wind','onedata_gfs_10m_wind'].includes(snapshot.dataset_id),runAge=(+new Date(now)-Date.parse(snapshot.model_run_time))/3600000;
   return {state:!Number.isFinite(retrieved)||outside?'missing':ageHours>(wind?8:18)||wind&&runAge>15?'stale':'current',ageHours};
  }
  const api={adapt,timeline,freshness,products,displayProducts};if(typeof module==='object'&&module.exports)module.exports=api;else root.ForecastData=api;

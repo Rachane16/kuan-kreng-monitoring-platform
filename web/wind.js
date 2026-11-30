@@ -3,9 +3,9 @@
 (function(root){
   'use strict';
   function validate(data){
-    if(data?.dataset_id!=='noaa_gfs_10m_wind'||data.native_resolution_degrees!==.25||data.height_m!==10||data.unit!=='m/s'||data.row_order!=='south_to_north'||data.column_order!=='west_to_east'||data.flattening!=='row_major')throw Error('Invalid GFS wind contract');
+    if(!['noaa_gfs_10m_wind','onedata_gfs_10m_wind'].includes(data?.dataset_id)||data.native_resolution_degrees!==.25||data.height_m!==10||data.unit!=='m/s'||data.row_order!=='south_to_north'||data.column_order!=='west_to_east'||data.flattening!=='row_major')throw Error('Invalid GFS wind contract');
     for(const axis of [data.latitudes,data.longitudes])if(!Array.isArray(axis)||axis.length<2||axis.some((v,i)=>!Number.isFinite(v)||i&&Math.abs(v-axis[i-1]-.25)>1e-6))throw Error('Invalid GFS axes');
-    if(!Array.isArray(data.frames)||data.frames.length<2)throw Error('Missing GFS frames');
+    if(!Array.isArray(data.frames)||data.frames.length<(data.dataset_id==='onedata_gfs_10m_wind'?1:2))throw Error('Missing GFS frames');
     const size=data.latitudes.length*data.longitudes.length,run=Date.parse(data.model_run_time);
     if(!Number.isFinite(run))throw Error('Missing model run');
     data.frames.forEach((f,i)=>{
@@ -63,11 +63,11 @@
       if(reduced.matches){cancelAnimationFrame(raf);raf=0;}
     }
     function start(){if(!raf&&enabled&&frame&&!document.hidden)raf=requestAnimationFrame(animate);}
-    function setTime(time){frame=data?frameAt(data,time):null;clear();start();return frame;}
+    function setTime(time){const next=data?frameAt(data,time):null;if(next!==frame){frame=next;clear();}start();return frame;}
     function toggle(on){enabled=!!on;canvas.hidden=!enabled;if(!enabled){cancelAnimationFrame(raf);raf=0;clear();}else start();}
     const visibility=()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0;}else start();};document.addEventListener('visibilitychange',visibility);
     map.on('movestart',()=>{moving=true;clear();});map.on('moveend zoomend resize',()=>{moving=false;resize();start();});resize();toggle(false);
-    return {setTime,toggle,setOpacity:value=>canvas.style.opacity=String(Math.max(0,Math.min(1,value))),sample:(lon,lat)=>data?sample(frame,data,lon,lat):null,
+    return {setTime,toggle,setData:value=>{if(value)validate(value);data=value;frame=null;clear();},setOpacity:value=>canvas.style.opacity=String(Math.max(0,Math.min(1,value))),sample:(lon,lat)=>data?sample(frame,data,lon,lat):null,
       get available(){return !!frame;},get frame(){return frame;},destroy(){cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',visibility);canvas.remove();}};
   }
   const api={validate,vector,sample,frameAt,attach};if(typeof module==='object'&&module.exports)module.exports=api;else root.GFSWind=api;

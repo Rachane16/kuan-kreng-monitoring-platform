@@ -43,6 +43,8 @@ jobs:
         run: python scripts/sync_data.py
       - name: Synchronize six public AirThai stations
         run: python scripts/sync_stations.py --data web/data
+      - name: Synchronize public OneData wind
+        run: python scripts/sync_onedata_wind.py
       - name: Build validated satellite selections
         run: python scripts/build_ui_data.py --data web/data
       - name: Check spatial matching and data selection

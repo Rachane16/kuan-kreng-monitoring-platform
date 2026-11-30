@@ -15,7 +15,7 @@
   function render(holder,rows,{unit='',selectedDate='',color='#6f9e69',onSelect=()=>{},onInspect=()=>{},dateText=d=>d,format=n=>String(n)}={}){
     holder.replaceChildren();
     if(!rows.length){const empty=document.createElement('p');empty.className='chart-empty';empty.textContent='ไม่มีข้อมูลในช่วงที่เลือก';holder.append(empty);return;}
-    const width=Math.max(420,holder.clientWidth,rows.length*26),height=204,l=layout(rows,width,height,unit==='รายการ');
+    const width=Math.max(420,holder.clientWidth,rows.length*(unit==='รายการ'?52:26)),height=204,l=layout(rows,width,height,unit==='รายการ');
     const axis=svg('svg',{width:l.left,height,viewBox:`0 0 ${l.left} ${height}`,class:'plot-y-axis','aria-hidden':'true'});
     const chart=svg('svg',{width,height,viewBox:`0 0 ${width} ${height}`,role:'group','aria-label':holder.getAttribute('aria-label')||'กราฟข้อมูลรายวัน'});
     for(const value of l.ticks){
@@ -27,14 +27,14 @@
       const r=point.row,known=point.y!==null,title=`${dateText(r.date)} · ${known?format(r.value):'ไม่มีข้อมูล'}${known?' '+unit:''}${r.source?' · '+r.source.toUpperCase():''}${r.state==='partial'?' · ข้อมูลบางส่วน':''}`;
       const group=svg('g',{class:`drop-point${r.date===selectedDate?' selected':''}${r.state==='partial'?' partial':''}`,'data-date':r.date,role:'button',tabindex:'0','aria-label':title,'aria-pressed':String(r.date===selectedDate)});
       group.append(svg('title',{},title));group.append(svg('rect',{x:point.x-l.step/2,y:l.top,width:l.step,height:l.base-l.top+10,class:'plot-hitbox'}));
-      if(known){group.append(svg('line',{x1:point.x,x2:point.x,y1:point.y,y2:l.base,class:'drop-line',stroke:color}));group.append(svg('circle',{cx:point.x,cy:point.y,r:r.date===selectedDate?4.5:3.3,fill:color}));group.append(svg('text',{x:point.x,y:point.y-9,'text-anchor':'middle',class:'plot-value-label'},format(r.value)));}
+      if(known){group.append(svg('line',{x1:point.x,x2:point.x,y1:point.y,y2:l.base,class:'drop-line',stroke:color}));group.append(svg('circle',{cx:point.x,cy:point.y,r:r.date===selectedDate?4.5:3.3,fill:color}));}
       else group.append(svg('text',{x:point.x,y:l.base+4,'text-anchor':'middle',class:'plot-empty-label'},'–'));
       group.addEventListener('click',()=>onSelect(r.date));group.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onSelect(r.date);}});
       const inspect=()=>{onInspect(title);tooltip.textContent=title;tooltip.hidden=false;};
       group.addEventListener('focus',inspect);group.addEventListener('mouseenter',inspect);
       group.addEventListener('mouseleave',()=>tooltip.hidden=true);group.addEventListener('blur',()=>tooltip.hidden=true);
       chart.append(group);
-      const every=Math.max(1,Math.ceil(rows.length/6));
+      const every=unit==='รายการ'?1:Math.max(1,Math.ceil(rows.length/6));
       if(index===0||index===rows.length-1||index%every===0){
         const short=new Date(r.date+'T00:00:00Z').toLocaleDateString('th-TH',{timeZone:'UTC',day:'numeric',month:'short'});
         chart.append(svg('text',{x:point.x,y:height-12,'text-anchor':index===0?'start':index===rows.length-1?'end':'middle',class:'plot-date-label'},short));
