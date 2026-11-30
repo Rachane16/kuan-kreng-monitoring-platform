@@ -37,6 +37,12 @@ impl Input {
     pub fn validate(&self) -> Result<()> {
         ensure!(self.schema_version == 1, "input schema");
         ensure!(!self.winds.is_empty(), "missing meteorology");
+        ensure!(
+            self.winds.iter().any(|w| !w.frames.is_empty()
+                && w.frames[0].time <= self.reference
+                && w.frames.last().unwrap().time >= self.reference),
+            "NOW outside meteorological coverage"
+        );
         let mut ids = std::collections::BTreeSet::new();
         for e in &self.events {
             ensure!(ids.insert(&e.id), "duplicate grid/day/scenario event");

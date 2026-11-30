@@ -178,3 +178,37 @@ fn late_arrival_replays_when_covered() {
     assert!((s.balance()["released_kg"].as_f64().unwrap() - 36.).abs() < 1e-8);
     assert_eq!(s.balance()["unresolved_kg"].as_f64().unwrap(), 0.);
 }
+
+#[test]
+fn cli_failure_preserves_checkpoint_and_rejects_mock_in_production() {
+    let dir = std::env::temp_dir().join(format!("smoke-mock-cli-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("input.json");
+    let state = dir.join("state.bin");
+    let out = dir.join("output");
+    let mut i = input(0., 0.);
+    let binary = env!("CARGO_BIN_EXE_wildfire_smoke_engine");
+    let launch = |mock: bool| {
+        let mut cmd = std::process::Command::new(binary);
+        cmd.arg("--input")
+            .arg(&path)
+            .arg("--state")
+            .arg(&state)
+            .arg("--output")
+            .arg(&out);
+        if mock {
+            cmd.arg("--mock");
+        }
+        cmd.output().unwrap()
+    };
+    std::fs::write(&path, serde_json::to_vec(&i).unwrap()).unwrap();
+    assert!(!launch(false).status.success());
+    assert!(launch(true).status.success());
+    let before = std::fs::read(&state).unwrap();
+    i.events[0].mass_kg *= 2.;
+    i.winds[0].frames.remove(0);
+    std::fs::write(&path, serde_json::to_vec(&i).unwrap()).unwrap();
+    assert!(!launch(true).status.success());
+    assert_eq!(before, std::fs::read(&state).unwrap());
+    std::fs::remove_dir_all(dir).unwrap();
+}
