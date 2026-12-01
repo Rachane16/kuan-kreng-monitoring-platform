@@ -158,6 +158,23 @@ def download_wind(run, last, cache, existing=None):
     return w
 
 
+def prune_history(output):
+    """Keep original Phase2B and active runs; intermediate runs remain in Git."""
+    manifest=load(output/'manifest.json');keep={manifest['active_run_id']}
+    if (output/'phase2b-manifest.json').exists():keep.add(load(output/'phase2b-manifest.json')['active_run_id'])
+    runs=(output/'runs').resolve()
+    for identity in keep:
+        target=(runs/identity).resolve()
+        if target.parent!=runs or not (target/'metadata.json').is_file():raise ValueError('Missing protected historical run')
+    removed=[]
+    for old in runs.iterdir():
+        if old.name in keep:continue
+        target=old.resolve()
+        if target.parent!=runs or not old.is_dir() or load(old/'metadata.json')['active_run_id']!=old.name:raise ValueError('Unsafe historical retention path')
+        shutil.rmtree(target);removed.append(old.name)
+    return removed
+
+
 def reconstruct(case, data, engine, cache, quasi=False):
     from smoke_gaussian import PARAMETERS,normalize_output,run_engine
     model_date,first,last,preferred=EPISODES[case]
@@ -255,6 +272,7 @@ def reconstruct(case, data, engine, cache, quasi=False):
             if not baseline.exists() and (output/'manifest.json').exists():shutil.copy2(output/'manifest.json',baseline)
             (output/'meteo-quasi3d.json.gz').write_bytes(gzip.compress(json.dumps(met,separators=(',',':')).encode(),mtime=0))
         atomic_json(output/'manifest.json',m)
+        prune_history(output)
         print(json.dumps(dict(case=case,run_id=m['active_run_id'],historical=True,mock=False,real_fire_days=days,
                               source_grid_days=len(events),observations=len(hotspots),public_bytes=public_bytes,
                               nonempty_frames=sum(f['active_puffs']>0 for f in m['frames']),mass_balance=m['mass_balance'])),flush=True)
