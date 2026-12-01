@@ -60,6 +60,17 @@ jobs:
           name: gaussian-science-${{ runner.os }}
           path: .private/gaussian-verification
           retention-days: 1
+      - name: Actual quasi-3D reference, restart and controlled sensitivity
+        shell: bash
+        run: |
+          exe=wildfire_smoke_engine/target/release/wildfire_smoke_engine
+          if [ '${{ runner.os }}' = 'Windows' ]; then exe="$exe.exe"; fi
+          python scripts/smoke_quasi_acceptance.py --engine "$exe" --full
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quasi-science-${{ runner.os }}
+          path: .private/quasi-verification/benchmark.json
+          retention-days: 1
       - uses: actions/upload-artifact@v4
         with:
           name: smoke-preview-${{ runner.os }}

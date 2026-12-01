@@ -1,6 +1,6 @@
 """Adapt pinned Phase 1 data, run Rust, validate and atomically publish smoke.
 
-No external science API calls: uses the shared verified upstream snapshots.
+Uses shared source snapshots and, in quasi-3D mode, verified regional NOAA fields.
 Durable .smoke-state belongs on the smoke-state branch, never Pages/cache.
 """
 from __future__ import annotations
@@ -152,6 +152,16 @@ def prepare(data, durable, reference, code_sha, quasi=False):
         retained_runs={hashlib.sha256(m['run'].encode()).hexdigest()[:16] for m in payload['meteorology']}
         for old in met_dir.glob('*.json.gz'):
             if old.name.removesuffix('.json.gz') not in retained_runs:old.unlink()
+        # Delete only verified obsolete cache packs inside this task's cache root.
+        # Keep the source hours of every run still required by the active state.
+        cache_root=(durable/'met-cache').resolve()
+        required_runs={m['run'] for m in payload['meteorology']}
+        for old in cache_root.iterdir():
+            marker=old/'f000.json.gz'
+            if old.is_dir() and marker.exists() and load(marker)['run'] not in required_runs:
+                target=old.resolve()
+                if target.parent!=cache_root:raise ValueError('Unsafe meteorological cache path')
+                shutil.rmtree(target)
         if sum(p.stat().st_size for p in durable.rglob('*') if p.is_file())>200*1024*1024:raise ValueError('Quasi-3D archive exceeds 200 MiB budget; checkpoint retained, explicit replay/archive review required')
         payload['provenance']['vertical_meteorology_measurement']=met['measurement']
         payload['provenance']['vertical_meteorology_sha256']=hashlib.sha256(json.dumps(met,separators=(',',':'),sort_keys=True).encode()).hexdigest()
