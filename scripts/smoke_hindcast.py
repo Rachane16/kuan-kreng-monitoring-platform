@@ -158,7 +158,24 @@ def download_wind(run, last, cache, existing=None):
     return w
 
 
-def reconstruct(case, data, engine, cache):
+def prune_history(output):
+    """Keep original Phase2B and active runs; intermediate runs remain in Git."""
+    manifest=load(output/'manifest.json');keep={manifest['active_run_id']}
+    if (output/'phase2b-manifest.json').exists():keep.add(load(output/'phase2b-manifest.json')['active_run_id'])
+    runs=(output/'runs').resolve()
+    for identity in keep:
+        target=(runs/identity).resolve()
+        if target.parent!=runs or not (target/'metadata.json').is_file():raise ValueError('Missing protected historical run')
+    removed=[]
+    for old in runs.iterdir():
+        if old.name in keep:continue
+        target=old.resolve()
+        if target.parent!=runs or not old.is_dir() or load(old/'metadata.json')['active_run_id']!=old.name:raise ValueError('Unsafe historical retention path')
+        shutil.rmtree(target);removed.append(old.name)
+    return removed
+
+
+def reconstruct(case, data, engine, cache, quasi=False):
     from smoke_gaussian import PARAMETERS,normalize_output,run_engine
     model_date,first,last,preferred=EPISODES[case]
     run=timestamp(model_date+'T00:00:00Z')
@@ -168,6 +185,12 @@ def reconstruct(case, data, engine, cache):
     if end-reference!=72*3600 or final_lead>120:raise ValueError('Episode exceeds hourly native coverage')
     output=data/'smoke'/'history'/case
     wind=download_wind(run,final_lead,cache/case,output/'meteo.json.gz')
+    met=None
+    if quasi:
+        from smoke_meteorology import acquire_archive,engine_met
+        retained=output/'meteo-quasi3d.json.gz'
+        met=load(retained) if retained.exists() else acquire_archive(run,final_lead,cache/case/'vertical')
+        if met['run']!=iso(run) or len(met['frames'])!=final_lead+1:raise ValueError('Quasi-3D archived meteorology identity mismatch')
     index=load(data/'fire/index.json');hub=load(data/'manifest.json')
     events,hotspots,days,hashes=[],[],[],{}
     for date in index['dates']:
@@ -192,10 +215,18 @@ def reconstruct(case, data, engine, cache):
                      time_basis='retrospective_reconstruction',observations_known_through_utc=iso(end),
                      forecast_skill_evaluation=False))
     with tempfile.TemporaryDirectory(prefix='hindcast-',dir=data.parent.parent) as temporary:
+        if quasi:
+            from smoke_gaussian import QUASI_PARAMETERS
+            payload['dispersion']=QUASI_PARAMETERS
+            payload['meteorology']=[engine_met(met)]
+            payload['provenance']['vertical_meteorology_sha256']=hashlib.sha256(json.dumps(met,separators=(',',':'),sort_keys=True).encode()).hexdigest()
         tmp=Path(temporary);atomic_json(tmp/'input.json',payload)
         measured=run_engine([str(engine.resolve()),'--input',str(tmp/'input.json'),'--state',str(tmp/'isolated-state.bin'),'--output',str(tmp/'result')])
+        processing_started=time.perf_counter()
         normalize_output(tmp/'result')
         m=validate_output(tmp/'result')
+        postprocessing_seconds=time.perf_counter()-processing_started
+        scientific_limitations=m['limitations']
         if len(m['frames'])!=73:raise ValueError('Historical episode must have complete 72-hour coverage')
         m.update(historical=True,case_id=case,time_basis='retrospective_reconstruction',runtime_measurement=measured,
                  provider=wind['provider'],meteorological_model='GFS 0.25° · 10m · archived forecast',
@@ -211,26 +242,37 @@ def reconstruct(case, data, engine, cache):
                      'Full-grid daily fuel scenario and uniform 24h release are assumptions, not observed burned area or burning duration',
                      'Puff mass exiting the native wind domain is recorded as exported; no current wind substituted for historical gaps'])
         run_dir=tmp/'result'/f"runs/{m['active_run_id']}"
-        atomic_json(run_dir/'scenario.json',{k:v for k,v in payload.items() if k!='winds'})
+        if quasi:
+            m['limitations']=m['limitations'][:2]+scientific_limitations
+            m['meteorological_model']='NOAA GFS 0.25° 10m transport + dynamic HPBL; optional verified wind profiles'
+            m['meteorological_measurement']=met['measurement']
+            m['python_postprocessing_seconds']=postprocessing_seconds
+            m['phase2b_baseline_manifest_path']='phase2b-manifest.json'
+        atomic_json(run_dir/'scenario.json',{k:v for k,v in payload.items() if k not in ('winds','meteorology')})
         atomic_json(run_dir/'hotspots.geojson',dict(type='FeatureCollection',features=hotspots))
         visible_wind=dict(wind,frames=[f for f in wind['frames'] if reference<=timestamp(f['valid_time'])<=end],
                           window_start_utc=iso(reference),window_end_utc=iso(end))
         atomic_json(run_dir/'wind.json',visible_wind)
         for frame in m['frames']:
             frame['observed_sources_count']=sum(e['start']<=timestamp(frame['valid_time_utc']) for e in events)
-            for key in ['concentration_path','trajectory_path']+(['mass_loading_path','raster_path'] if m.get('mass_loading_available') else []):
+            for key in ['concentration_path','trajectory_path']+(['mass_loading_path','raster_path'] if m.get('mass_loading_available') else [])+(['surface_raster_path'] if m.get('concentration_available') else []):
                 p=tmp/'result'/frame[key];p.with_suffix(p.suffix+'.gz').write_bytes(gzip.compress(p.read_bytes(),mtime=0));p.unlink();frame[key]+='.gz'
         p=run_dir/'wind.json';p.with_suffix('.json.gz').write_bytes(gzip.compress(p.read_bytes(),mtime=0));p.unlink()
         m['wind_path']=f"runs/{m['active_run_id']}/wind.json.gz"
         atomic_json(run_dir/'metadata.json',m);atomic_json(tmp/'result'/'manifest.json',m)
         validate_output(tmp/'result')
         public_bytes=sum(p.stat().st_size for p in (tmp/'result').rglob('*') if p.is_file())
-        if public_bytes>40*1024*1024:raise ValueError('Historical episode exceeds compressed 40 MiB budget')
+        if public_bytes>(72 if quasi else 40)*1024*1024:raise ValueError('Historical episode exceeds compressed scientific output budget')
         output.mkdir(parents=True,exist_ok=True)
         target=output/f"runs/{m['active_run_id']}"
         if not target.exists():shutil.copytree(run_dir,target)
         (output/'meteo.json.gz').write_bytes(gzip.compress(json.dumps(wind,separators=(',',':')).encode(),mtime=0))
+        if quasi:
+            baseline=output/'phase2b-manifest.json'
+            if not baseline.exists() and (output/'manifest.json').exists():shutil.copy2(output/'manifest.json',baseline)
+            (output/'meteo-quasi3d.json.gz').write_bytes(gzip.compress(json.dumps(met,separators=(',',':')).encode(),mtime=0))
         atomic_json(output/'manifest.json',m)
+        prune_history(output)
         print(json.dumps(dict(case=case,run_id=m['active_run_id'],historical=True,mock=False,real_fire_days=days,
                               source_grid_days=len(events),observations=len(hotspots),public_bytes=public_bytes,
                               nonempty_frames=sum(f['active_puffs']>0 for f in m['frames']),mass_balance=m['mass_balance'])),flush=True)
@@ -257,11 +299,12 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--case',choices=list(EPISODES))
     parser.add_argument('--catalog-only',action='store_true')
+    parser.add_argument('--quasi',action='store_true')
     parser.add_argument('--data',type=Path,default=Path('web/data'))
     parser.add_argument('--cache',type=Path,default=Path('.private/historical-gfs'))
     parser.add_argument('--engine',type=Path,default=Path('wildfire_smoke_engine/target/release/wildfire_smoke_engine'))
     args=parser.parse_args()
     if not args.catalog_only:
         if not args.case:parser.error('--case is required')
-        reconstruct(args.case,args.data,args.engine,args.cache)
+        reconstruct(args.case,args.data,args.engine,args.cache,args.quasi)
     print(json.dumps({'historical_cases':len(catalog(args.data))}))

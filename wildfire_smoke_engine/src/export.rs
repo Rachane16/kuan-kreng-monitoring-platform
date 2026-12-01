@@ -26,7 +26,7 @@ pub fn save(path: &Path, state: &State) -> Result<()> {
     fs::write(path.with_extension("pending"), &bytes)?;
     write(
         &path.with_extension("json"),
-        &json!({"schema_version":3,"sha256":hash(&bytes),"config":crate::CONFIG,"time":state.time,"mock":state.mock,"dispersion":state.dispersion}),
+        &json!({"schema_version":4,"sha256":hash(&bytes),"config":crate::CONFIG,"time":state.time,"mock":state.mock,"dispersion":state.dispersion,"active_puffs":state.puffs.len(),"replay_required_from_utc":state.origin}),
     )?;
     if path.exists() {
         fs::remove_file(path)?;
@@ -38,8 +38,71 @@ pub fn restore(path: &Path) -> Result<State> {
     let bytes = fs::read(path)?;
     let meta: Value = serde_json::from_slice(&fs::read(path.with_extension("json"))?)?;
     ensure!(meta["sha256"] == hash(&bytes), "checkpoint checksum");
-    let s: State = if meta["schema_version"] == 3 {
+    let s: State = if meta["schema_version"] == 4 {
         bincode::deserialize(&bytes)?
+    } else if meta["schema_version"] == 3 {
+        #[derive(serde::Deserialize)]
+        #[allow(dead_code)]
+        struct Puff3 {
+            event_id: String,
+            mass_kg: f64,
+            lon: f64,
+            lat: f64,
+            released: i64,
+            path: Vec<[f64; 3]>,
+            sigma_x_m: f64,
+            sigma_y_m: f64,
+            sigma_z_m: Option<f64>,
+            initial_sigma_m: f64,
+            age_sec: f64,
+            travel_distance_m: f64,
+        }
+        #[derive(serde::Deserialize)]
+        struct Dispersion3 {
+            mode: String,
+            kx_m2_s: f64,
+            ky_m2_s: f64,
+            source_width_m: f64,
+            grid_m: f64,
+            cutoff_sigma: f64,
+        }
+        #[derive(serde::Deserialize)]
+        struct V3 {
+            schema_version: u32,
+            config: String,
+            mock: bool,
+            origin: i64,
+            time: i64,
+            ledger: std::collections::BTreeMap<String, crate::state::Ledger>,
+            puffs: Vec<Puff3>,
+            exported_kg: f64,
+            sealed: std::collections::BTreeMap<String, crate::state::Ledger>,
+            base_exported_kg: f64,
+            dispersion: Dispersion3,
+        }
+        let old: V3 = bincode::deserialize(&bytes)?;
+        ensure!(old.schema_version==3 && old.config.starts_with("surface-rk2-v3;") && old.puffs.is_empty(),"nonempty v3 checkpoint requires explicit replay from original emissions/meteorology; original checkpoint retained");
+        let mut s = State::new(old.time, old.mock);
+        s.origin = old.origin;
+        s.ledger = old.ledger;
+        s.sealed = old.sealed;
+        s.exported_kg = old.exported_kg;
+        s.base_exported_kg = old.base_exported_kg;
+        s.dispersion = crate::dispersion::Dispersion {
+            mode: old.dispersion.mode,
+            kx_m2_s: old.dispersion.kx_m2_s,
+            ky_m2_s: old.dispersion.ky_m2_s,
+            source_width_m: old.dispersion.source_width_m,
+            grid_m: old.dispersion.grid_m,
+            cutoff_sigma: old.dispersion.cutoff_sigma,
+            integration_dt_seconds: 300,
+            vertical: None,
+        };
+        s.removals = s
+            .entries()
+            .map(|l| (l.event.id.clone(), [0., 0., l.released_kg]))
+            .collect();
+        s
     } else {
         #[allow(dead_code)]
         #[derive(serde::Deserialize)]
@@ -107,7 +170,7 @@ pub fn restore(path: &Path) -> Result<State> {
         State::new(old.time, old.mock)
     };
     ensure!(
-        s.config == crate::CONFIG && s.schema_version == 3,
+        s.config == crate::CONFIG && s.schema_version == 4,
         "checkpoint configuration mismatch"
     );
     s.verify()?;
@@ -159,6 +222,24 @@ pub fn publish(
             frame["mass_loading_stats"] = raster.diagnostics;
             frame["display_state"] = polygons["display_state"].clone();
         }
+        if s.dispersion.quasi() {
+            let raster = crate::dispersion::Raster::build_surface(s, input)?;
+            let mut polygons = raster.surface_polygons(&valid, i)?;
+            for feature in polygons["features"].as_array_mut().unwrap() {
+                feature["properties"]["model_run_utc"] =
+                    input.provenance["wind_model_run_time"].clone();
+                feature["properties"]["output_resolution_m"] = json!(raster.spacing);
+                feature["properties"]["vertical_configuration"] = json!(s.dispersion.vertical);
+            }
+            write(&root.join("forecast").join(&name), &polygons)?;
+            write(
+                &root.join("surface_raster").join(format!("f{i:03}.json")),
+                &raster.surface_json(),
+            )?;
+            frame["surface_raster_path"] = json!(format!("runs/{run}/surface_raster/f{i:03}.json"));
+            frame["concentration_stats"] = raster.diagnostics;
+            frame["concentration_display_state"] = polygons["display_state"].clone();
+        }
         frames.push(frame);
     }
     let status = if input.source_state != "ok" || first.entries().any(|l| l.unresolved_kg > 0.) {
@@ -174,6 +255,14 @@ pub fn publish(
     let mut meta = meta;
     let d = &first.dispersion;
     meta["scientific_mode"] = json!(d.mode);
+    meta["integration_step_seconds"] = json!(d.integration_dt_seconds);
+    meta["requested_horizon_hours"] = json!(72);
+    meta["available_horizon_hours"] = meta["available_hours"].clone();
+    meta["truncation_reason"] = if meta["available_hours"].as_u64().unwrap_or(0) < 72 {
+        json!("verified meteorological coverage/integration ended before requested 72h")
+    } else {
+        Value::Null
+    };
     meta["trajectory_available"] = json!(true);
     meta["mass_loading_available"] = json!(d.enabled());
     meta["scientific_validation_status"] =
@@ -181,6 +270,7 @@ pub fn publish(
     meta["dispersion_parameterization"] = json!({"configuration":d,"initial_sigma_m":d.initial_sigma(),"initial_sigma_basis":"variance of uniform 1km square, approximated as Gaussian","coefficient_basis":"experimental constant scenario; not calibrated or NOAA-validated","axes":"fixed output-plane x/y, not wind-aligned","growth":"sigma^2 = sigma0^2 + 2 K age","deposition":"none; mass-conserving baseline"});
     meta["threshold_configuration"] = json!({"quantity":"vertically_integrated_pm25_mass_loading","unit":"kg/km2","lower_bounds":crate::dispersion::THRESHOLDS,"basis":"experimental logarithmic display levels, sensitivity-tested; not health categories"});
     meta["meteorological_coverage"] = json!({"height_m":10,"vertical_transport":false,"bounds":[input.winds[0].longitudes[0],input.winds[0].latitudes[0],input.winds[0].longitudes.last(),input.winds[0].latitudes.last()],"domain_exit_accounting":"whole-puff center-exit export; Gaussian tail crop recorded separately"});
+    meta["domains"] = json!({"source_aoi":"original Kuan Kreng peat forest grid-day sources only","meteorological_domain":meta["meteorological_coverage"]["bounds"],"transport_domain":"verified wind rectangle, independent of source AOI","concentration_output_domain":"adaptive all-puff cutoff extent clipped to wind domain","display_domain":"user-selected map viewport"});
     meta["concentration_gate"] = json!({"available":false,"reason":"upstream GFS vertical fields exist but ingestion, BLH/stability/Kz/injection-height and vertical transport have not been validated","required":["same-event dynamic BLH","atmospheric stability and Kz","injection height","vertical transport","2m receptor normalization"]});
     if d.enabled() {
         meta["scientific_validation_status"] = json!("pending_geometry_validation");
@@ -189,6 +279,39 @@ pub fn publish(
         meta["engine"] = json!("Rust · RK2 + horizontal Gaussian cell-area means");
         meta["limitations"]=json!(["Experimental vertically integrated PM2.5 mass loading; not surface concentration, AQI or health forecast","Constant Kx/Ky scenario, fixed planar axes; not calibrated with turbulence observations","No vertical transport, plume rise, BLH, deposition or chemical transformation","Uniform 24h full-grid daily release is an assumption, not observed burned area/duration","All active puff mass used; Gaussian cutoff, NoData crop and center-exit domain export are separate diagnostics","Forecast assumes no additional undetected fires; no active puffs is not proof of clean air"]);
     }
+    if d.quasi() {
+        meta["concentration_available"] = json!(true);
+        meta["physics_configuration_complete"] = json!(true);
+        meta["vertical_profile_available"] =
+            json!(input.meteorology.iter().all(|m| m.frames.iter().all(|f| [
+                "u100",
+                "v100",
+                "hgt_surface",
+                "pres_surface",
+                "u925",
+                "v925",
+                "hgt925",
+                "u850",
+                "v850",
+                "hgt850"
+            ]
+            .iter()
+            .all(|k| f.fields.contains_key(*k)))));
+        meta["receptor_height_agl_m"] = json!(d.vertical.as_ref().unwrap().receptor_height_agl_m);
+        meta["averaging_period"] = json!("instantaneous");
+        meta["mixing_height_source"]=json!("NOAA GFS HPBL; dynamic bilinear/linear at puff centers; diagnostic only under ground reflection");
+        meta["vertical_parameterization"] = json!(d.vertical);
+        meta["injection_parameterization"] = json!({"method":"unallocated_grid_total_sensitivity","height_agl_m":d.vertical.as_ref().unwrap().injection_height_agl_m,"fuel_type":null,"validation_status":"experimental_not_locally_calibrated","basis":"declared mixed-fuel grid-total sensitivity reference, not observed plume rise or a fuel-specific allocation"});
+        meta["wind_height_policy"]=json!("interpolate U/V separately; pressure HGT converted consistently to geometric AGL; below-ground/nonmonotonic levels discarded; <=10m uses 10m wind; above highest profile unavailable; no vertical velocity");
+        meta["units"]["concentration"] = json!("ug/m3");
+        meta["concentration_threshold_configuration"] = json!({"lower_bounds":crate::vertical::SURFACE_THRESHOLDS,"unit":"ug/m3","basis":"source-specific instantaneous smoke visualization; not AQI or 24h health thresholds"});
+        meta["deposition_enabled"] = json!({"dry":d.vertical.as_ref().unwrap().dry_velocity_m_s>0.,"wet":d.vertical.as_ref().unwrap().wet_enabled});
+        meta["concentration_gate"] =
+            json!({"available":true,"status":"pending_independent_raster_and_geometry_validation"});
+        meta["engine"] =
+            json!("Rust RK2 + ground-reflected quasi-3D Gaussian; no resolved vertical advection");
+        meta["limitations"]=json!(["Experimental source-specific instantaneous surface smoke at 2m; not total ambient PM2.5, AQI or health advice; never added automatically to CAMS/MAIAC/stations","Unallocated grid-total injection-height and constant-Kz scenario, not observed or calibrated plume properties","Fixed AGL center follows terrain approximately; no resolved vertical velocity, entrainment or chemical transformation","Dynamic HPBL diagnostic only: baseline Gaussian is not confined to the boundary layer; dynamic reflecting lid remains gated","Optional simplified dry/wet removal is an experimental scenario; Gaussian cutoff and raster crop are not deposition","All source timestamps, fuel-specific total emission mass, uniform24h release and partial-history flags preserved"]);
+    }
     write(&root.join("metadata.json"), &meta)?;
     write(
         &root.join("diagnostics/mass_balance.json"),
@@ -196,7 +319,7 @@ pub fn publish(
     )?;
     write(
         &root.join("summary.json"),
-        &json!({"status":status,"reference_time_utc":stamp(first.time),"source_count":first.entries().filter(|l|l.event.mass_kg>0.).count(),"active_puffs":first.puffs.len(),"concentration_available":false}),
+        &json!({"status":status,"reference_time_utc":stamp(first.time),"source_count":first.entries().filter(|l|l.event.mass_kg>0.).count(),"active_puffs":first.puffs.len(),"concentration_available":first.dispersion.quasi()}),
     )?;
     write(&out.join("manifest.json"), &meta)?;
     Ok(frames.len())

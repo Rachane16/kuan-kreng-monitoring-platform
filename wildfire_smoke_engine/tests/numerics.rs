@@ -32,6 +32,7 @@ fn input(u: f64, v: f64) -> Input {
                 .collect(),
         }],
         provenance: serde_json::json!({}),
+        meteorology: vec![],
         dispersion: Default::default(),
     }
 }

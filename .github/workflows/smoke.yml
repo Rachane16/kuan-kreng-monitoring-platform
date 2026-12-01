@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, codex/smoke-phase2]
-    paths: ['wildfire_smoke_engine/**', 'scripts/smoke_pipeline.py', 'scripts/smoke_gaussian.py', '.github/workflows/smoke.yml']
+    paths: ['wildfire_smoke_engine/**', 'scripts/smoke_pipeline.py', 'scripts/smoke_gaussian.py', 'scripts/smoke_meteorology.py', '.github/workflows/smoke.yml']
   schedule:
     # Enabled after two successful preview runs restored durable Git checkpoints.
     - cron: '25,55 * * * *'
@@ -35,14 +35,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: wildfire_smoke_engine
-      - run: python -m pip install shapely==2.1.2 pyproj==3.7.2
+      - run: python -m pip install shapely==2.1.2 pyproj==3.7.2 requests==2.32.5 eccodes==2.50.1 numpy==1.26.4
       - name: Build locked engine
         run: cargo build --release --locked --manifest-path wildfire_smoke_engine/Cargo.toml
       - name: Advance NOW and validate separate forecast
         id: compute
         continue-on-error: true
         run: |
-          python scripts/smoke_pipeline.py --durable .smoke-state-checkout/runtime
+          python scripts/smoke_pipeline.py --durable .smoke-state-checkout/runtime --quasi
       - name: Preserve last good state on failure
         if: steps.compute.outcome != 'success'
         run: |

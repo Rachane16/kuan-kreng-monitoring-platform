@@ -1,6 +1,6 @@
 use crate::{
     ingest::{Event, Input},
-    interpolation::{covers, exits, in_domain, step},
+    interpolation::{covers, exits, in_domain},
     CONFIG,
 };
 use anyhow::{ensure, Result};
@@ -25,6 +25,9 @@ pub struct Puff {
     pub sigma_x_m: f64,
     pub sigma_y_m: f64,
     pub sigma_z_m: Option<f64>,
+    pub z_agl_m: f64,
+    pub initial_mass_kg: f64,
+    pub last_update_time: i64,
     pub initial_sigma_m: f64,
     pub age_sec: f64,
     pub travel_distance_m: f64,
@@ -42,11 +45,12 @@ pub struct State {
     pub sealed: BTreeMap<String, Ledger>,
     pub base_exported_kg: f64,
     pub dispersion: crate::dispersion::Dispersion,
+    pub removals: BTreeMap<String, [f64; 3]>, // dry, wet, exported by source; retained through sealing
 }
 impl State {
     pub fn new(time: i64, mock: bool) -> Self {
         Self {
-            schema_version: 3,
+            schema_version: 4,
             config: CONFIG.into(),
             mock,
             origin: time,
@@ -57,6 +61,7 @@ impl State {
             sealed: BTreeMap::new(),
             base_exported_kg: 0.,
             dispersion: Default::default(),
+            removals: BTreeMap::new(),
         }
     }
     pub fn entries(&self) -> impl Iterator<Item = &Ledger> {
@@ -79,7 +84,7 @@ impl State {
     }
     pub fn reconcile(&mut self, input: &Input) -> Result<bool> {
         ensure!(
-            self.schema_version == 3 && self.config == CONFIG && self.mock == input.mock,
+            self.schema_version == 4 && self.config == CONFIG && self.mock == input.mock,
             "checkpoint incompatible"
         );
         ensure!(input.reference >= self.time, "reference before checkpoint");
@@ -139,9 +144,10 @@ impl State {
                 .collect();
             let mut sealed = self.sealed.clone();
             let mut base = self.base_exported_kg;
+            let mut removals = self.removals.clone();
             for id in changed_sealed {
                 if let Some(l) = sealed.remove(&id) {
-                    base -= l.released_kg;
+                    base -= removals.remove(&id).map_or(l.released_kg, |r| r[2]);
                 }
             }
             ensure!(base >= -1e-7, "invalid sealed mass baseline");
@@ -152,6 +158,8 @@ impl State {
             }
             *self = Self::new(start, self.mock);
             self.dispersion = input.dispersion.clone();
+            removals.retain(|id, _| sealed.contains_key(id));
+            self.removals = removals;
             self.sealed = sealed;
             self.base_exported_kg = base.max(0.);
             self.exported_kg = base.max(0.);
@@ -181,14 +189,64 @@ impl State {
     pub fn advance(&mut self, target: i64, input: &Input) -> Result<()> {
         ensure!(target >= self.time, "backward integration");
         while self.time < target {
-            let end = (self.time + 300).min(target);
+            let end = (self.time + i64::from(self.dispersion.integration_dt_seconds))
+                .min(target)
+                .min((self.time / 600 + 1) * 600);
             let dt = (end - self.time) as f64;
+            if self.dispersion.quasi() {
+                ensure!(
+                    crate::vertical::has_coverage(input, self.time as f64)
+                        && crate::vertical::has_coverage(input, end as f64),
+                    "missing same-run vertical meteorological coverage; checkpoint retained"
+                );
+            }
             let mut keep = Vec::with_capacity(self.puffs.len());
             for mut p in self.puffs.drain(..) {
-                if let Some((x, y)) = step(&input.winds, p.lon, p.lat, self.time as f64, dt) {
+                if let Some((x, y)) =
+                    crate::vertical::step(input, p.lon, p.lat, self.time as f64, dt, p.z_agl_m)
+                {
                     let (a, b) = crate::geo::project(p.lon, p.lat);
                     let (c, d) = crate::geo::project(x, y);
                     p.travel_distance_m += (c - a).hypot(d - b);
+                    if let Some(v) = &self.dispersion.vertical {
+                        let old_sigma = p
+                            .sigma_z_m
+                            .ok_or_else(|| anyhow::anyhow!("missing vertical puff state"))?;
+                        let mid_sigma =
+                            crate::vertical::variance_step(old_sigma, v.kz_m2_s, dt / 2.);
+                        let blh = crate::vertical::sample(
+                            input,
+                            "hpbl",
+                            p.lon,
+                            p.lat,
+                            self.time as f64 + dt / 2.,
+                        )
+                        .ok_or_else(|| {
+                            anyhow::anyhow!("missing same-run HPBL during integration")
+                        })?;
+                        ensure!(blh > 0., "invalid dynamic HPBL");
+                        let rain = if v.wet_enabled {
+                            crate::vertical::sample(
+                                input,
+                                "prate",
+                                p.lon,
+                                p.lat,
+                                self.time as f64 + dt / 2.,
+                            )
+                        } else {
+                            None
+                        };
+                        let (kd, kw) =
+                            crate::vertical::removal_rates(v, p.z_agl_m, mid_sigma, rain)?;
+                        let (mass, dry, wet) = crate::vertical::remove(p.mass_kg, kd, kw, dt);
+                        p.mass_kg = mass;
+                        p.sigma_z_m =
+                            Some(crate::vertical::variance_step(old_sigma, v.kz_m2_s, dt));
+                        let r = self.removals.entry(p.event_id.clone()).or_default();
+                        r[0] += dry;
+                        r[1] += wet;
+                    }
+                    p.last_update_time = end;
                     p.age_sec += dt;
                     p.sigma_x_m = crate::dispersion::sigma(
                         p.initial_sigma_m,
@@ -212,11 +270,13 @@ impl State {
                         keep.push(p);
                     } else {
                         self.exported_kg += p.mass_kg;
+                        self.removals.entry(p.event_id.clone()).or_default()[2] += p.mass_kg;
                     }
                 } else if !in_domain(&input.winds, p.lon, p.lat)
                     || exits(&input.winds, p.lon, p.lat, self.time as f64, dt)
                 {
                     self.exported_kg += p.mass_kg;
+                    self.removals.entry(p.event_id.clone()).or_default()[2] += p.mass_kg;
                 } else {
                     anyhow::bail!(
                         "missing meteorology at integration time {}; checkpoint not committed",
@@ -233,14 +293,73 @@ impl State {
                         let mass = (b - a) as f64 / 86400. * l.event.mass_kg;
                         // Mid-interval release, advected to interval end with RK2.
                         let t = (a + b) as f64 / 2.;
-                        if let Some((lon, lat)) =
-                            step(&input.winds, l.event.lon, l.event.lat, t, end as f64 - t)
-                        {
+                        if let Some((lon, lat)) = crate::vertical::step(
+                            input,
+                            l.event.lon,
+                            l.event.lat,
+                            t,
+                            end as f64 - t,
+                            self.dispersion
+                                .vertical
+                                .as_ref()
+                                .map_or(0., |v| v.injection_height_agl_m),
+                        ) {
                             l.released_kg += mass;
                             if in_domain(&input.winds, lon, lat) {
+                                let height = self
+                                    .dispersion
+                                    .vertical
+                                    .as_ref()
+                                    .map_or(0., |v| v.injection_height_agl_m);
+                                let mut live_mass = mass;
+                                let mut sigma_z = None;
+                                if let Some(v) = &self.dispersion.vertical {
+                                    let duration = end as f64 - t;
+                                    let blh = crate::vertical::sample(
+                                        input,
+                                        "hpbl",
+                                        l.event.lon,
+                                        l.event.lat,
+                                        t,
+                                    )
+                                    .ok_or_else(|| anyhow::anyhow!("missing HPBL at release"))?;
+                                    ensure!(blh > 0., "invalid release HPBL");
+                                    let rain = if v.wet_enabled {
+                                        crate::vertical::sample(
+                                            input,
+                                            "prate",
+                                            l.event.lon,
+                                            l.event.lat,
+                                            t,
+                                        )
+                                    } else {
+                                        None
+                                    };
+                                    let mid_sigma = crate::vertical::variance_step(
+                                        v.initial_sigma_z_m,
+                                        v.kz_m2_s,
+                                        duration / 2.,
+                                    );
+                                    let (kd, kw) =
+                                        crate::vertical::removal_rates(v, height, mid_sigma, rain)?;
+                                    let (remaining, dry, wet) =
+                                        crate::vertical::remove(mass, kd, kw, duration);
+                                    live_mass = remaining;
+                                    let r = self.removals.entry(id.clone()).or_default();
+                                    r[0] += dry;
+                                    r[1] += wet;
+                                    sigma_z = Some(crate::vertical::variance_step(
+                                        v.initial_sigma_z_m,
+                                        v.kz_m2_s,
+                                        duration,
+                                    ));
+                                }
                                 self.puffs.push(Puff {
                                     event_id: id.clone(),
-                                    mass_kg: mass,
+                                    mass_kg: live_mass,
+                                    initial_mass_kg: mass,
+                                    z_agl_m: height,
+                                    last_update_time: end,
                                     lon,
                                     lat,
                                     released: t as i64,
@@ -258,7 +377,7 @@ impl State {
                                         self.dispersion.ky_m2_s,
                                         end as f64 - t,
                                     ),
-                                    sigma_z_m: None,
+                                    sigma_z_m: sigma_z,
                                     initial_sigma_m: self.dispersion.initial_sigma(),
                                     age_sec: end as f64 - t,
                                     travel_distance_m: {
@@ -269,10 +388,12 @@ impl State {
                                 });
                             } else {
                                 self.exported_kg += mass;
+                                self.removals.entry(id.clone()).or_default()[2] += mass;
                             }
                         } else if exits(&input.winds, l.event.lon, l.event.lat, t, end as f64 - t) {
                             l.released_kg += mass;
                             self.exported_kg += mass;
+                            self.removals.entry(id.clone()).or_default()[2] += mass;
                         } else {
                             l.unresolved_kg += mass;
                         }
@@ -293,7 +414,9 @@ impl State {
         let airborne: f64 = self.puffs.iter().map(|p| p.mass_kg).sum();
         let unresolved: f64 = self.entries().map(|l| l.unresolved_kg).sum();
         let total: f64 = self.entries().map(|l| l.event.mass_kg).sum();
-        serde_json::json!({"scenario_mass_kg":total,"released_kg":released,"airborne_kg":airborne,"exported_kg":self.exported_kg,"deposited_kg":0.,"pruned_kg":0.,"unresolved_kg":unresolved,"pending_kg":(total-released-unresolved).max(0.),"residual_kg":released-airborne-self.exported_kg})
+        let dry: f64 = self.removals.values().map(|r| r[0]).sum();
+        let wet: f64 = self.removals.values().map(|r| r[1]).sum();
+        serde_json::json!({"scenario_mass_kg":total,"released_kg":released,"airborne_kg":airborne,"exported_kg":self.exported_kg,"deposited_kg":dry+wet,"dry_deposited_kg":dry,"wet_removed_kg":wet,"pruned_kg":0.,"unresolved_kg":unresolved,"pending_kg":(total-released-unresolved).max(0.),"residual_kg":released-airborne-self.exported_kg-dry-wet})
     }
     pub fn verify(&self) -> Result<()> {
         let b = self.balance();
@@ -316,7 +439,23 @@ impl State {
                 && p.sigma_x_m > 0.
                 && p.sigma_y_m.is_finite()
                 && p.sigma_y_m > 0.
-                && p.sigma_z_m.is_none()
+                && if let Some(v) = &self.dispersion.vertical {
+                    p.sigma_z_m.is_some_and(|z| {
+                        z.is_finite()
+                            && z > 0.
+                            && (z - crate::dispersion::sigma(
+                                v.initial_sigma_z_m,
+                                v.kz_m2_s,
+                                p.age_sec,
+                            ))
+                            .abs()
+                                < 1e-6
+                    }) && p.z_agl_m == v.injection_height_agl_m
+                        && p.initial_mass_kg >= p.mass_kg
+                        && p.last_update_time == self.time
+                } else {
+                    p.sigma_z_m.is_none()
+                }
                 && p.initial_sigma_m > 0.
                 && p.age_sec >= 0.
                 && p.travel_distance_m.is_finite()

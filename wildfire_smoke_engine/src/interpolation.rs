@@ -8,6 +8,15 @@ fn bracket(axis: &[f64], p: f64) -> Option<(usize, f64)> {
     let i = (f.floor() as usize).min(axis.len() - 2);
     Some((i, f - i as f64))
 }
+pub fn scalar(lons: &[f64], lats: &[f64], values: &[f64], lon: f64, lat: f64) -> Option<f64> {
+    let (x, a) = bracket(lons, lon)?;
+    let (y, b) = bracket(lats, lat)?;
+    let n = lons.len();
+    Some(
+        (1. - b) * ((1. - a) * values[y * n + x] + a * values[y * n + x + 1])
+            + b * ((1. - a) * values[(y + 1) * n + x] + a * values[(y + 1) * n + x + 1]),
+    )
+}
 pub fn sample(winds: &[Wind], lon: f64, lat: f64, time: f64) -> Option<(f64, f64)> {
     // Each interpolation uses two frames from ONE run, never mixed runs.
     for w in winds.iter().rev() {

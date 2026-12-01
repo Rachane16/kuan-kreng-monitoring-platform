@@ -34,6 +34,8 @@ pub struct Input {
     pub provenance: serde_json::Value,
     #[serde(default)]
     pub dispersion: crate::dispersion::Dispersion,
+    #[serde(default)]
+    pub meteorology: Vec<crate::vertical::Meteorology>,
 }
 impl Input {
     pub fn validate(&self) -> Result<()> {
@@ -85,6 +87,19 @@ impl Input {
                     "invalid wind"
                 );
             }
+        }
+        for m in &self.meteorology {
+            m.validate(self)?;
+        }
+        if self.dispersion.quasi() {
+            ensure!(
+                !self.meteorology.is_empty(),
+                "quasi-3D requires verified dynamic HPBL"
+            );
+            ensure!(
+                crate::vertical::has_coverage(self, self.reference as f64),
+                "NOW outside same-run vertical meteorology coverage"
+            );
         }
         Ok(())
     }

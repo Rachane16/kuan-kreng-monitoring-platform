@@ -17,6 +17,8 @@ pub struct Dispersion {
     pub source_width_m: f64,
     pub grid_m: f64,
     pub cutoff_sigma: f64,
+    pub integration_dt_seconds: u32,
+    pub vertical: Option<crate::vertical::Vertical>,
 }
 impl Default for Dispersion {
     fn default() -> Self {
@@ -27,12 +29,35 @@ impl Default for Dispersion {
             source_width_m: 1000.,
             grid_m: 1000.,
             cutoff_sigma: 4.,
+            integration_dt_seconds: 300,
+            vertical: None,
         }
     }
 }
 impl Dispersion {
     pub fn validate(&self) -> Result<()> {
-        ensure!(["trajectory_only", "horizontal_gaussian_puff"].contains(&self.mode.as_str()), "surface concentration gated: missing validated vertical meteorology/stability/injection parameters");
+        ensure!(
+            [
+                "trajectory_only",
+                "horizontal_gaussian_puff",
+                "quasi_3d_gaussian_puff"
+            ]
+            .contains(&self.mode.as_str()),
+            "unknown scientific mode"
+        );
+        if self.quasi() {
+            self.vertical
+                .as_ref()
+                .ok_or_else(|| {
+                    anyhow::anyhow!("quasi-3D requires explicit vertical configuration")
+                })?
+                .validate()?;
+        } else {
+            ensure!(
+                self.vertical.is_none(),
+                "vertical configuration cannot be mixed into a horizontal scenario"
+            );
+        }
         ensure!(
             [self.kx_m2_s, self.ky_m2_s]
                 .iter()
@@ -47,13 +72,20 @@ impl Dispersion {
             [500., 1000., 2000.].contains(&self.grid_m) && [3., 4.].contains(&self.cutoff_sigma),
             "invalid grid or cutoff"
         );
+        ensure!(
+            [60, 150, 300].contains(&self.integration_dt_seconds),
+            "unsupported integration step; must divide release/output intervals"
+        );
         Ok(())
     }
     pub fn initial_sigma(&self) -> f64 {
         self.source_width_m / 12_f64.sqrt()
     }
     pub fn enabled(&self) -> bool {
-        self.mode == "horizontal_gaussian_puff"
+        self.mode == "horizontal_gaussian_puff" || self.quasi()
+    }
+    pub fn quasi(&self) -> bool {
+        self.mode == "quasi_3d_gaussian_puff"
     }
 }
 pub fn sigma(initial: f64, k: f64, age: f64) -> f64 {
@@ -90,6 +122,41 @@ struct Prepared {
     mass: f64,
 }
 impl Raster {
+    pub fn build_surface(s: &State, input: &Input) -> Result<Self> {
+        let v = s
+            .dispersion
+            .vertical
+            .as_ref()
+            .ok_or_else(|| anyhow::anyhow!("missing vertical scenario"))?;
+        let mut weighted = s.clone();
+        let mut blhs = vec![];
+        let mut above_mass = 0.;
+        for (p, original) in weighted.puffs.iter_mut().zip(&s.puffs) {
+            let sz = p
+                .sigma_z_m
+                .ok_or_else(|| anyhow::anyhow!("missing sigma z"))?;
+            let blh = crate::vertical::sample(input, "hpbl", p.lon, p.lat, s.time as f64)
+                .ok_or_else(|| anyhow::anyhow!("missing same-run HPBL at puff"))?;
+            blhs.push(blh);
+            above_mass += original.mass_kg * crate::vertical::tail_above_blh(p.z_agl_m, sz, blh);
+            p.mass_kg *= 1000. * reflected_vertical(v.receptor_height_agl_m, p.z_agl_m, sz);
+        }
+        let mut r = Self::build(&weighted, input)?;
+        let d = &r.diagnostics;
+        r.diagnostics = json!({"puffs_used":s.puffs.len(),"shape":d["shape"],"grid_resolution_m":r.spacing,"requested_grid_resolution_m":s.dispersion.grid_m,"meteorological_bounds":d["meteorological_bounds"],"maximum_ugm3":d["maximum_kg_km2"],"surface_integral_ug_m3_km2":d["integrated_mass_kg"],"cutoff_surface_integral_ug_m3_km2":d["gaussian_truncation_kg"],"crop_surface_integral_ug_m3_km2":d["output_domain_cropped_kg"],"receptor_height_agl_m":v.receptor_height_agl_m,"cell_value":"horizontal exact Gaussian cell-area mean times per-puff vertical density at 2m; vertical density spatially uniform within each puff","hpbl_min_m":blhs.iter().copied().reduce(f64::min),"hpbl_max_m":blhs.iter().copied().reduce(f64::max),"mass_above_hpbl_kg":above_mass,"blh_treatment":"dynamic HPBL sampled at puff centers; ground-only Gaussian not confined to BLH; no entrainment/detrainment","averaging_period":"instantaneous"});
+        r.diagnostics["threshold_area_km2"] = json!(crate::vertical::SURFACE_THRESHOLDS
+            .iter()
+            .map(|t| r
+                .values
+                .iter()
+                .filter(|x| x.is_finite() && **x >= *t)
+                .count() as f64
+                * r.spacing
+                * r.spacing
+                / 1e6)
+            .collect::<Vec<_>>());
+        Ok(r)
+    }
     pub fn build(s: &State, input: &Input) -> Result<Self> {
         let d = &s.dispersion;
         d.validate()?;
@@ -238,7 +305,24 @@ impl Raster {
     pub fn json(&self) -> Value {
         json!({"schema_version":1,"quantity":"vertically_integrated_pm25_mass_loading","unit":"kg/km2","shape":self.values.shape(),"origin_cell_corner_m":[self.x0,self.y0],"grid_resolution_m":self.spacing,"values":self.values.iter().map(|v|if v.is_finite(){Some(*v)}else{None}).collect::<Vec<_>>(),"diagnostics":self.diagnostics})
     }
+    pub fn surface_json(&self) -> Value {
+        let mut j = self.json();
+        j["quantity"] = json!("source_specific_surface_smoke_pm25");
+        j["unit"] = json!("ug/m3");
+        j
+    }
     pub fn polygons(&self, valid: &str, hour: usize) -> Result<Value> {
+        self.polygons_for(valid, hour, false)
+    }
+    pub fn surface_polygons(&self, valid: &str, hour: usize) -> Result<Value> {
+        self.polygons_for(valid, hour, true)
+    }
+    fn polygons_for(&self, valid: &str, hour: usize, surface: bool) -> Result<Value> {
+        let thresholds = if surface {
+            &crate::vertical::SURFACE_THRESHOLDS
+        } else {
+            &THRESHOLDS
+        };
         let ny = self.values.shape()[0];
         let nx = self.values.shape()[1];
         let vals: Vec<f64> = self
@@ -246,7 +330,13 @@ impl Raster {
             .iter()
             .map(|v| if v.is_finite() { *v } else { 0. })
             .collect();
-        let max = self.diagnostics["maximum_kg_km2"].as_f64().unwrap();
+        let max = self.diagnostics[if surface {
+            "maximum_ugm3"
+        } else {
+            "maximum_kg_km2"
+        }]
+        .as_f64()
+        .unwrap();
         // contour-rs marching squares: all 16 configurations, deterministic saddle
         // connectivity, linear edge interpolation, nested holes and disconnected rings.
         let bands = contour::ContourBuilder::new(nx, ny, true)
@@ -254,7 +344,7 @@ impl Raster {
             .y_origin(self.y0 + 0.5 * self.spacing)
             .x_step(self.spacing)
             .y_step(self.spacing)
-            .contours(&vals, &THRESHOLDS)?;
+            .contours(&vals, thresholds)?;
         let mut features = vec![];
         for (i, band) in bands.into_iter().enumerate() {
             let mut feature = serde_json::to_value(band.to_geojson())?;
@@ -279,10 +369,13 @@ impl Raster {
             }
             convert(&mut feature["geometry"]["coordinates"]);
             feature["properties"] = json!({"valid_time_utc":valid,"forecast_hour":hour,"mass_loading_band":i+1,"mass_loading_lower_kg_km2":THRESHOLDS[i],"mass_loading_upper_kg_km2":THRESHOLDS.get(i+1),"unit":"kg/km2","quantity":"vertically_integrated_pm25_mass_loading","model_status":"experimental"});
+            if surface {
+                feature["properties"] = json!({"valid_time_utc":valid,"forecast_hour":hour,"concentration_band":i+1,"concentration_lower_ugm3":thresholds[i],"concentration_upper_ugm3":thresholds.get(i+1),"unit":"ug/m3","quantity":"source_specific_surface_smoke_pm25","model_status":"experimental","receptor_height_agl_m":self.diagnostics["receptor_height_agl_m"],"averaging_period":"instantaneous"});
+            }
             features.push(feature);
         }
         Ok(
-            json!({"type":"FeatureCollection","features":features,"geometry_representation":"cumulative_superlevel_candidates","bands_exclusive":false,"mass_loading_available":true,"display_state":if max<THRESHOLDS[0]{if self.diagnostics["puffs_used"]==0{"no_active_smoke"}else{"below_display_threshold"}}else{"available"},"diagnostics":self.diagnostics}),
+            json!({"type":"FeatureCollection","features":features,"geometry_representation":"cumulative_superlevel_candidates","bands_exclusive":false,"mass_loading_available":!surface,"concentration_available":surface,"display_state":if max<thresholds[0]{if self.diagnostics["puffs_used"]==0{"no_active_smoke"}else{"below_display_threshold"}}else{"available"},"diagnostics":self.diagnostics}),
         )
     }
 }
