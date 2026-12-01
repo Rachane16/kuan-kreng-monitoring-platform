@@ -1,12 +1,14 @@
 name: Verify Phase 2 smoke engine
 on:
   push:
-    branches: [codex/smoke-phase2, codex/smoke-history]
+    branches: [codex/smoke-phase2, codex/smoke-history, codex/smoke-gaussian]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   engine:
+    env:
+      KK_CONTOUR_TEST_FIXTURE: ${{ github.workspace }}/.private/contour-test-fixture.json
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
@@ -23,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m pip install shapely==2.1.2 pyproj==3.7.2
+      - run: python -m pip install shapely==2.1.2 pyproj==3.7.2 psutil==7.2.2
       - name: Rust numerical verification
         working-directory: wildfire_smoke_engine
         run: |
@@ -47,6 +49,17 @@ jobs:
           cp .smoke-state/state.bin before-restart.bin
           python scripts/smoke_pipeline.py --engine "$exe" --reference "$ref"
           cmp before-restart.bin .smoke-state/state.bin
+      - name: Actual September fire Gaussian acceptance and sensitivity
+        shell: bash
+        run: |
+          exe=wildfire_smoke_engine/target/release/wildfire_smoke_engine
+          if [ '${{ runner.os }}' = 'Windows' ]; then exe="$exe.exe"; fi
+          python scripts/smoke_acceptance.py --engine "$exe" --benchmark
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gaussian-science-${{ runner.os }}
+          path: .private/gaussian-verification
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: smoke-preview-${{ runner.os }}

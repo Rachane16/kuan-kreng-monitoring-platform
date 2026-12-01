@@ -22,6 +22,12 @@ pub struct Puff {
     pub lat: f64,
     pub released: i64,
     pub path: Vec<[f64; 3]>,
+    pub sigma_x_m: f64,
+    pub sigma_y_m: f64,
+    pub sigma_z_m: Option<f64>,
+    pub initial_sigma_m: f64,
+    pub age_sec: f64,
+    pub travel_distance_m: f64,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct State {
@@ -35,11 +41,12 @@ pub struct State {
     pub exported_kg: f64,
     pub sealed: BTreeMap<String, Ledger>,
     pub base_exported_kg: f64,
+    pub dispersion: crate::dispersion::Dispersion,
 }
 impl State {
     pub fn new(time: i64, mock: bool) -> Self {
         Self {
-            schema_version: 2,
+            schema_version: 3,
             config: CONFIG.into(),
             mock,
             origin: time,
@@ -49,6 +56,7 @@ impl State {
             exported_kg: 0.,
             sealed: BTreeMap::new(),
             base_exported_kg: 0.,
+            dispersion: Default::default(),
         }
     }
     pub fn entries(&self) -> impl Iterator<Item = &Ledger> {
@@ -71,10 +79,17 @@ impl State {
     }
     pub fn reconcile(&mut self, input: &Input) -> Result<bool> {
         ensure!(
-            self.schema_version == 2 && self.config == CONFIG && self.mock == input.mock,
+            self.schema_version == 3 && self.config == CONFIG && self.mock == input.mock,
             "checkpoint incompatible"
         );
         ensure!(input.reference >= self.time, "reference before checkpoint");
+        if self.dispersion != input.dispersion {
+            ensure!(
+                self.puffs.is_empty(),
+                "dispersion parameter revision requires explicit historical replay"
+            );
+            self.dispersion = input.dispersion.clone();
+        }
         let revised = input.events.iter().any(|e| {
             self.ledger
                 .get(&e.id)
@@ -136,6 +151,7 @@ impl State {
                 }
             }
             *self = Self::new(start, self.mock);
+            self.dispersion = input.dispersion.clone();
             self.sealed = sealed;
             self.base_exported_kg = base.max(0.);
             self.exported_kg = base.max(0.);
@@ -170,6 +186,20 @@ impl State {
             let mut keep = Vec::with_capacity(self.puffs.len());
             for mut p in self.puffs.drain(..) {
                 if let Some((x, y)) = step(&input.winds, p.lon, p.lat, self.time as f64, dt) {
+                    let (a, b) = crate::geo::project(p.lon, p.lat);
+                    let (c, d) = crate::geo::project(x, y);
+                    p.travel_distance_m += (c - a).hypot(d - b);
+                    p.age_sec += dt;
+                    p.sigma_x_m = crate::dispersion::sigma(
+                        p.initial_sigma_m,
+                        self.dispersion.kx_m2_s,
+                        p.age_sec,
+                    );
+                    p.sigma_y_m = crate::dispersion::sigma(
+                        p.initial_sigma_m,
+                        self.dispersion.ky_m2_s,
+                        p.age_sec,
+                    );
                     p.lon = x;
                     p.lat = y;
                     if in_domain(&input.winds, x, y) {
@@ -218,6 +248,24 @@ impl State {
                                         [l.event.lon, l.event.lat, t],
                                         [lon, lat, end as f64],
                                     ],
+                                    sigma_x_m: crate::dispersion::sigma(
+                                        self.dispersion.initial_sigma(),
+                                        self.dispersion.kx_m2_s,
+                                        end as f64 - t,
+                                    ),
+                                    sigma_y_m: crate::dispersion::sigma(
+                                        self.dispersion.initial_sigma(),
+                                        self.dispersion.ky_m2_s,
+                                        end as f64 - t,
+                                    ),
+                                    sigma_z_m: None,
+                                    initial_sigma_m: self.dispersion.initial_sigma(),
+                                    age_sec: end as f64 - t,
+                                    travel_distance_m: {
+                                        let (a, b) = crate::geo::project(l.event.lon, l.event.lat);
+                                        let (c, d) = crate::geo::project(lon, lat);
+                                        (c - a).hypot(d - b)
+                                    },
                                 });
                             } else {
                                 self.exported_kg += mass;
@@ -261,6 +309,35 @@ impl State {
                 && p.lon.is_finite()
                 && p.lat.is_finite()),
             "invalid puff"
+        );
+        self.dispersion.validate()?;
+        ensure!(
+            self.puffs.iter().all(|p| p.sigma_x_m.is_finite()
+                && p.sigma_x_m > 0.
+                && p.sigma_y_m.is_finite()
+                && p.sigma_y_m > 0.
+                && p.sigma_z_m.is_none()
+                && p.initial_sigma_m > 0.
+                && p.age_sec >= 0.
+                && p.travel_distance_m.is_finite()
+                && p.travel_distance_m >= 0.
+                && (p.sigma_x_m
+                    - crate::dispersion::sigma(
+                        p.initial_sigma_m,
+                        self.dispersion.kx_m2_s,
+                        p.age_sec
+                    ))
+                .abs()
+                    < 1e-7
+                && (p.sigma_y_m
+                    - crate::dispersion::sigma(
+                        p.initial_sigma_m,
+                        self.dispersion.ky_m2_s,
+                        p.age_sec
+                    ))
+                .abs()
+                    < 1e-7),
+            "invalid Gaussian puff state"
         );
         Ok(())
     }

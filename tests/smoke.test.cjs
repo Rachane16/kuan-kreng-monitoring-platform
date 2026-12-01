@@ -10,8 +10,17 @@ test('trajectory requires actual vertex times and matching frame',()=>{
  assert.equal(S.geojson(fc,frame,'trajectory'),fc);fc.features[0].properties.point_times_utc[1]='2026-12-01T00:00:00Z';assert.throws(()=>S.geojson(fc,frame,'trajectory'));
 });
 test('concentration bands reject arbitrary point values and nonfinite geometry',()=>{
- const fc={type:'FeatureCollection',features:[{geometry:{type:'Polygon',coordinates:[[[100,8],[100.1,8],[100,8.1],[100,8]]]},properties:{valid_time_utc:frame.valid_time_utc,forecast_hour:0,concentration_band:1,concentration_lower_ugm3:1,concentration_upper_ugm3:15}}]};
+ const fc={type:'FeatureCollection',features:[{geometry:{type:'Polygon',coordinates:[[[100,8],[100.1,8],[100,8.1],[100,8]]]},properties:{valid_time_utc:frame.valid_time_utc,forecast_hour:0,concentration_band:1,concentration_lower_ugm3:1,concentration_upper_ugm3:5}}]};
  S.geojson(fc,frame,'concentration');fc.features[0].geometry.coordinates[0][0][0]=NaN;assert.throws(()=>S.geojson(fc,frame,'concentration'));
+});
+
+test('horizontal Gaussian requires independently validated loading units and all-puff count',()=>{
+ const m=manifest();m.scientific_mode='horizontal_gaussian_puff';m.mass_loading_available=true;m.scientific_validation_status='numerically_verified_experimental_not_observationally_validated';m.units={mass_loading:'kg/km2'};Object.assign(m.frames[0],{active_puffs:257,mass_loading_stats:{puffs_used:257},mass_loading_path:'runs/'+m.active_run_id+'/mass_loading/f000.geojson.gz'});assert.equal(S.manifest(m),m);
+ m.units.mass_loading='µg/m3';assert.throws(()=>S.manifest(m));m.units.mass_loading='kg/km2';m.frames[0].mass_loading_stats.puffs_used=128;assert.throws(()=>S.manifest(m));
+});
+test('mass loading cannot be confused with concentration or an open ring',()=>{
+ const fc={type:'FeatureCollection',features:[{geometry:{type:'Polygon',coordinates:[[[100,8],[100.1,8],[100,8.1],[100,8]]]},properties:{valid_time_utc:frame.valid_time_utc,forecast_hour:0,mass_loading_band:1,mass_loading_lower_kg_km2:.01,mass_loading_upper_kg_km2:.1,unit:'kg/km2',quantity:'vertically_integrated_pm25_mass_loading'}}]};
+ S.geojson(fc,frame,'mass_loading');assert.throws(()=>S.geojson(fc,frame,'concentration'));fc.features[0].geometry.coordinates[0].pop();assert.throws(()=>S.geojson(fc,frame,'mass_loading'));
 });
 test('partial, unavailable and stale remain distinct; opacity clamps',()=>{
  assert.equal(S.freshness(null),'unavailable');assert.equal(S.freshness(manifest(),Date.parse(frame.valid_time_utc)+3600000),'partial');assert.equal(S.freshness(manifest(),Date.parse(frame.valid_time_utc)+4*3600000),'stale');assert.equal(S.opacity(0),0);assert.equal(S.opacity(75),.75);assert.equal(S.opacity(100),1);
