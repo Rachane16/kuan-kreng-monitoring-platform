@@ -1,0 +1,431 @@
+{
+  "mock": false,
+  "scientific_mode": "horizontal_gaussian_puff",
+  "acceptance_local_time": "2026-09-08T19:00:00+07:00",
+  "wind_model_run_time": "2026-09-05T00:00:00Z",
+  "wind_bounds": [
+    95.0,
+    3.0,
+    108.0,
+    14.0
+  ],
+  "cases": [
+    {
+      "parameters": {
+        "mode": "horizontal_gaussian_puff",
+        "kx_m2_s": 25.0,
+        "ky_m2_s": 25.0,
+        "source_width_m": 1000.0,
+        "grid_m": 1000.0,
+        "cutoff_sigma": 4.0
+      },
+      "measurement": {
+        "engine_elapsed_seconds": 0.2514406119999961,
+        "peak_rss_bytes": 25726976,
+        "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
+        "exit_code": 0
+      },
+      "valid_time_utc": "2026-09-08T12:00:00Z",
+      "polygon_bands": 4,
+      "geojson_bytes": 305509,
+      "gzip_bytes": 118226,
+      "mass_balance": {
+        "airborne_kg": 16558.23196984667,
+        "deposited_kg": 0.0,
+        "exported_kg": 296.6140897681102,
+        "pending_kg": 8230.740789494266,
+        "pruned_kg": 0.0,
+        "released_kg": 16854.846059614865,
+        "residual_kg": 8.418510333285667e-11,
+        "scenario_mass_kg": 25085.58684910913,
+        "unresolved_kg": 0.0
+      },
+      "diagnostics": {
+        "airborne_mass_kg": 16558.23196984667,
+        "below_display_threshold_mass_kg": 24.567405683813156,
+        "cell_value": "exact Gaussian cell-area mean; not point concentration",
+        "cutoff_sigma": 4.0,
+        "exported_fraction": 0.0175981488480523,
+        "gaussian_retained_fraction": 0.9998733190449377,
+        "gaussian_truncation_kg": 2.097612640081934,
+        "grid_resolution_m": 1000.0,
+        "integrated_mass_kg": 16556.134357206687,
+        "maximum_kg_km2": 33.884317251709085,
+        "meteorological_bounds": [
+          95.0,
+          3.0,
+          108.0,
+          14.0
+        ],
+        "nodata": "null outside wind domain; excluded from mass integral",
+        "output_domain_cropped_kg": 0.0,
+        "output_domain_truncated": true,
+        "projection": "spherical LAEA centered 100E 8N; R=6371008.8m; regional planar diffusion approximation",
+        "puffs_used": 1346,
+        "raster_accounting_residual_kg": 0.0,
+        "requested_grid_resolution_m": 1000.0,
+        "shape": [
+          377,
+          809
+        ],
+        "threshold_area_km2": [
+          22273.0,
+          14471.0,
+          3761.0,
+          183.0,
+          0.0,
+          0.0
+        ]
+      },
+      "checkpoint_sha256": "53337bd4f2a10a2c145aa839cf76498e164f1b45baf446bd762d888cda4c3b02"
+    },
+    {
+      "parameters": {
+        "mode": "horizontal_gaussian_puff",
+        "kx_m2_s": 25.0,
+        "ky_m2_s": 25.0,
+        "source_width_m": 1000.0,
+        "grid_m": 1000.0,
+        "cutoff_sigma": 3.0
+      },
+      "measurement": {
+        "engine_elapsed_seconds": 0.25149935999999684,
+        "peak_rss_bytes": 25554944,
+        "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
+        "exit_code": 0
+      },
+      "valid_time_utc": "2026-09-08T12:00:00Z",
+      "polygon_bands": 4,
+      "geojson_bytes": 307519,
+      "gzip_bytes": 118794,
+      "mass_balance": {
+        "airborne_kg": 16558.23196984667,
+        "deposited_kg": 0.0,
+        "exported_kg": 296.6140897681102,
+        "pending_kg": 8230.740789494266,
+        "pruned_kg": 0.0,
+        "released_kg": 16854.846059614865,
+        "residual_kg": 8.418510333285667e-11,
+        "scenario_mass_kg": 25085.58684910913,
+        "unresolved_kg": 0.0
+      },
+      "diagnostics": {
+        "airborne_mass_kg": 16558.23196984667,
+        "below_display_threshold_mass_kg": 19.15293647005835,
+        "cell_value": "exact Gaussian cell-area mean; not point concentration",
+        "cutoff_sigma": 3.0,
+        "exported_fraction": 0.0175981488480523,
+        "gaussian_retained_fraction": 0.9946076967722628,
+        "gaussian_truncation_kg": 89.28700769662464,
+        "grid_resolution_m": 1000.0,
+        "integrated_mass_kg": 16468.944962150086,
+        "maximum_kg_km2": 33.87610204062987,
+        "meteorological_bounds": [
+          95.0,
+          3.0,
+          108.0,
+          14.0
+        ],
+        "nodata": "null outside wind domain; excluded from mass integral",
+        "output_domain_cropped_kg": 0.0,
+        "output_domain_truncated": true,
+        "projection": "spherical LAEA centered 100E 8N; R=6371008.8m; regional planar diffusion approximation",
+        "puffs_used": 1346,
+        "raster_accounting_residual_kg": 0.0,
+        "requested_grid_resolution_m": 1000.0,
+        "shape": [
+          373,
+          806
+        ],
+        "threshold_area_km2": [
+          21731.0,
+          14382.0,
+          3745.0,
+          182.0,
+          0.0,
+          0.0
+        ]
+      },
+      "checkpoint_sha256": "aa2dc923d87fc2554aa15429ecf7b182a13831b9ea81feb1e0b2699b82f64668"
+    },
+    {
+      "parameters": {
+        "mode": "horizontal_gaussian_puff",
+        "kx_m2_s": 25.0,
+        "ky_m2_s": 25.0,
+        "source_width_m": 1000.0,
+        "grid_m": 500.0,
+        "cutoff_sigma": 4.0
+      },
+      "measurement": {
+        "engine_elapsed_seconds": 0.201293825999997,
+        "peak_rss_bytes": 13123584,
+        "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
+        "exit_code": 0
+      },
+      "valid_time_utc": "2026-09-08T12:00:00Z",
+      "polygon_bands": 4,
+      "geojson_bytes": 219815,
+      "gzip_bytes": 83763,
+      "mass_balance": {
+        "airborne_kg": 16558.23196984667,
+        "deposited_kg": 0.0,
+        "exported_kg": 296.6140897681102,
+        "pending_kg": 8230.740789494266,
+        "pruned_kg": 0.0,
+        "released_kg": 16854.846059614865,
+        "residual_kg": 8.418510333285667e-11,
+        "scenario_mass_kg": 25085.58684910913,
+        "unresolved_kg": 0.0
+      },
+      "diagnostics": {
+        "airborne_mass_kg": 16558.23196984667,
+        "below_display_threshold_mass_kg": 26.91027004372743,
+        "cell_value": "exact Gaussian cell-area mean; not point concentration",
+        "cutoff_sigma": 4.0,
+        "exported_fraction": 0.0175981488480523,
+        "gaussian_retained_fraction": 0.9998733190449377,
+        "gaussian_truncation_kg": 2.097612640081934,
+        "grid_resolution_m": 2000.0,
+        "integrated_mass_kg": 16556.13435720668,
+        "maximum_kg_km2": 27.517474048586397,
+        "meteorological_bounds": [
+          95.0,
+          3.0,
+          108.0,
+          14.0
+        ],
+        "nodata": "null outside wind domain; excluded from mass integral",
+        "output_domain_cropped_kg": 0.0,
+        "output_domain_truncated": true,
+        "projection": "spherical LAEA centered 100E 8N; R=6371008.8m; regional planar diffusion approximation",
+        "puffs_used": 1346,
+        "raster_accounting_residual_kg": 0.0,
+        "requested_grid_resolution_m": 500.0,
+        "shape": [
+          190,
+          407
+        ],
+        "threshold_area_km2": [
+          22844.0,
+          14860.0,
+          3748.0,
+          184.0,
+          0.0,
+          0.0
+        ]
+      },
+      "checkpoint_sha256": "6bc3bb1d31c5b3ec8c2eee47e9b5016b968ec59c7a26b50d1e2809d0a1409dab"
+    },
+    {
+      "parameters": {
+        "mode": "horizontal_gaussian_puff",
+        "kx_m2_s": 25.0,
+        "ky_m2_s": 25.0,
+        "source_width_m": 1000.0,
+        "grid_m": 2000.0,
+        "cutoff_sigma": 4.0
+      },
+      "measurement": {
+        "engine_elapsed_seconds": 0.20130814399999508,
+        "peak_rss_bytes": 13144064,
+        "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
+        "exit_code": 0
+      },
+      "valid_time_utc": "2026-09-08T12:00:00Z",
+      "polygon_bands": 4,
+      "geojson_bytes": 219816,
+      "gzip_bytes": 83763,
+      "mass_balance": {
+        "airborne_kg": 16558.23196984667,
+        "deposited_kg": 0.0,
+        "exported_kg": 296.6140897681102,
+        "pending_kg": 8230.740789494266,
+        "pruned_kg": 0.0,
+        "released_kg": 16854.846059614865,
+        "residual_kg": 8.418510333285667e-11,
+        "scenario_mass_kg": 25085.58684910913,
+        "unresolved_kg": 0.0
+      },
+      "diagnostics": {
+        "airborne_mass_kg": 16558.23196984667,
+        "below_display_threshold_mass_kg": 26.91027004372743,
+        "cell_value": "exact Gaussian cell-area mean; not point concentration",
+        "cutoff_sigma": 4.0,
+        "exported_fraction": 0.0175981488480523,
+        "gaussian_retained_fraction": 0.9998733190449377,
+        "gaussian_truncation_kg": 2.097612640081934,
+        "grid_resolution_m": 2000.0,
+        "integrated_mass_kg": 16556.13435720668,
+        "maximum_kg_km2": 27.517474048586397,
+        "meteorological_bounds": [
+          95.0,
+          3.0,
+          108.0,
+          14.0
+        ],
+        "nodata": "null outside wind domain; excluded from mass integral",
+        "output_domain_cropped_kg": 0.0,
+        "output_domain_truncated": true,
+        "projection": "spherical LAEA centered 100E 8N; R=6371008.8m; regional planar diffusion approximation",
+        "puffs_used": 1346,
+        "raster_accounting_residual_kg": 0.0,
+        "requested_grid_resolution_m": 2000.0,
+        "shape": [
+          190,
+          407
+        ],
+        "threshold_area_km2": [
+          22844.0,
+          14860.0,
+          3748.0,
+          184.0,
+          0.0,
+          0.0
+        ]
+      },
+      "checkpoint_sha256": "1ab7c82d5dca4c71d6a0bfcbdd188ca98bbc1212f2add0c59d14a439cf7d1616"
+    },
+    {
+      "parameters": {
+        "mode": "horizontal_gaussian_puff",
+        "kx_m2_s": 10.0,
+        "ky_m2_s": 10.0,
+        "source_width_m": 1000.0,
+        "grid_m": 1000.0,
+        "cutoff_sigma": 4.0
+      },
+      "measurement": {
+        "engine_elapsed_seconds": 0.25149493199999995,
+        "peak_rss_bytes": 25497600,
+        "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
+        "exit_code": 0
+      },
+      "valid_time_utc": "2026-09-08T12:00:00Z",
+      "polygon_bands": 4,
+      "geojson_bytes": 404667,
+      "gzip_bytes": 154571,
+      "mass_balance": {
+        "airborne_kg": 16558.23196984667,
+        "deposited_kg": 0.0,
+        "exported_kg": 296.6140897681102,
+        "pending_kg": 8230.740789494266,
+        "pruned_kg": 0.0,
+        "released_kg": 16854.846059614865,
+        "residual_kg": 8.418510333285667e-11,
+        "scenario_mass_kg": 25085.58684910913,
+        "unresolved_kg": 0.0
+      },
+      "diagnostics": {
+        "airborne_mass_kg": 16558.23196984667,
+        "below_display_threshold_mass_kg": 15.616564529846297,
+        "cell_value": "exact Gaussian cell-area mean; not point concentration",
+        "cutoff_sigma": 4.0,
+        "exported_fraction": 0.0175981488480523,
+        "gaussian_retained_fraction": 0.9998733190449377,
+        "gaussian_truncation_kg": 2.097612640081934,
+        "grid_resolution_m": 1000.0,
+        "integrated_mass_kg": 16556.13435720667,
+        "maximum_kg_km2": 51.818331516193844,
+        "meteorological_bounds": [
+          95.0,
+          3.0,
+          108.0,
+          14.0
+        ],
+        "nodata": "null outside wind domain; excluded from mass integral",
+        "output_domain_cropped_kg": 0.0,
+        "output_domain_truncated": true,
+        "projection": "spherical LAEA centered 100E 8N; R=6371008.8m; regional planar diffusion approximation",
+        "puffs_used": 1346,
+        "raster_accounting_residual_kg": 0.0,
+        "requested_grid_resolution_m": 1000.0,
+        "shape": [
+          371,
+          805
+        ],
+        "threshold_area_km2": [
+          15364.0,
+          10614.0,
+          3723.0,
+          236.0,
+          0.0,
+          0.0
+        ]
+      },
+      "checkpoint_sha256": "be32817c1f052933b3cd57362cd63f824b058700a8a5c1db068a56f10723a6dd"
+    },
+    {
+      "parameters": {
+        "mode": "horizontal_gaussian_puff",
+        "kx_m2_s": 100.0,
+        "ky_m2_s": 100.0,
+        "source_width_m": 1000.0,
+        "grid_m": 1000.0,
+        "cutoff_sigma": 4.0
+      },
+      "measurement": {
+        "engine_elapsed_seconds": 0.25154246300000693,
+        "peak_rss_bytes": 26075136,
+        "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
+        "exit_code": 0
+      },
+      "valid_time_utc": "2026-09-08T12:00:00Z",
+      "polygon_bands": 4,
+      "geojson_bytes": 158356,
+      "gzip_bytes": 59332,
+      "mass_balance": {
+        "airborne_kg": 16558.23196984667,
+        "deposited_kg": 0.0,
+        "exported_kg": 296.6140897681102,
+        "pending_kg": 8230.740789494266,
+        "pruned_kg": 0.0,
+        "released_kg": 16854.846059614865,
+        "residual_kg": 8.418510333285667e-11,
+        "scenario_mass_kg": 25085.58684910913,
+        "unresolved_kg": 0.0
+      },
+      "diagnostics": {
+        "airborne_mass_kg": 16558.23196984667,
+        "below_display_threshold_mass_kg": 39.31225348526725,
+        "cell_value": "exact Gaussian cell-area mean; not point concentration",
+        "cutoff_sigma": 4.0,
+        "exported_fraction": 0.0175981488480523,
+        "gaussian_retained_fraction": 0.9998733190449377,
+        "gaussian_truncation_kg": 2.097612640081934,
+        "grid_resolution_m": 1000.0,
+        "integrated_mass_kg": 16556.134357206724,
+        "maximum_kg_km2": 24.793227398221422,
+        "meteorological_bounds": [
+          95.0,
+          3.0,
+          108.0,
+          14.0
+        ],
+        "nodata": "null outside wind domain; excluded from mass integral",
+        "output_domain_cropped_kg": 0.0,
+        "output_domain_truncated": true,
+        "projection": "spherical LAEA centered 100E 8N; R=6371008.8m; regional planar diffusion approximation",
+        "puffs_used": 1346,
+        "raster_accounting_residual_kg": 0.0,
+        "requested_grid_resolution_m": 1000.0,
+        "shape": [
+          395,
+          823
+        ],
+        "threshold_area_km2": [
+          37563.0,
+          21839.0,
+          4006.0,
+          91.0,
+          0.0,
+          0.0
+        ]
+      },
+      "checkpoint_sha256": "8f64a1faa1c1286b624eb559e3df69c94024c4633795fd2c9ada1c02fdb8a3af"
+    }
+  ],
+  "actions_run": 46545239523,
+  "artifact_sha256": "sha256:719c498f59f36f39e8377d592c1b1bdb04d70a06aca81084a903ce08b115cc90",
+  "platform": "Linux"
+}

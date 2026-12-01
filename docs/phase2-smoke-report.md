@@ -1,5 +1,7 @@
 # Phase 2 — Forest Fire Smoke
 
+บันทึกนี้เป็นผล Phase 2 รุ่นเดิม ดูรุ่นที่เผยแพร่ต่อพร้อม Gaussian mass-loading footprint และหลักฐานล่าสุดใน [Phase 2B report](phase2b-gaussian-report.md)
+
 สถานะ: **เผยแพร่แล้ว — Experimental trajectory-only**; ยังไม่เปิด Gaussian concentration release
 
 ## ตรวจความเป็นไปได้และ baseline

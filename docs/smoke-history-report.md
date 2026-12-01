@@ -1,5 +1,7 @@
 # Historical forest-fire smoke reconstruction
 
+This records the original trajectory release. All five episodes have subsequently been replayed with Gaussian mass-loading footprints; see the [Phase 2B report](phase2b-gaussian-report.md) for current results and deployment evidence.
+
 ## Result
 
 Added five real retrospective cases covering all 16 retained positive-fire dates from **13 August to 9 September 2026**. The latest actual fire day in the source snapshots is **9 September 2026**, with 8 satellite detections in 5 deduplicated grid-day sources. Recent dates still correctly show no modeled smoke when there are no sources; old fires are never moved to the present.

@@ -1,0 +1,575 @@
+{
+  "schema_version": 1,
+  "scientific_mode": "horizontal_gaussian_puff",
+  "mock": false,
+  "tests": {
+    "python": 37,
+    "node": 55,
+    "rust": 30,
+    "total": 122
+  },
+  "validated_frames": 365,
+  "native_wind_fields": 545,
+  "cases": [
+    {
+      "case": "september-6-9",
+      "run_id": "1788696000-09def0804093",
+      "status": "experimental",
+      "frames": 73,
+      "frames_with_polygons": 73,
+      "maximum_puffs": 1528,
+      "grid_resolutions_m": [
+        1000.0
+      ],
+      "preferred_time_utc": "2026-09-09T12:00:00Z",
+      "preferred_puffs": 1500,
+      "preferred_bands": 4,
+      "preferred_mass_loading_stats": {
+        "airborne_mass_kg": 23485.824824162442,
+        "below_display_threshold_mass_kg": 15.597613742066471,
+        "cell_value": "exact Gaussian cell-area mean; not point concentration",
+        "cutoff_sigma": 4.0,
+        "exported_fraction": 0.10308997783100785,
+        "gaussian_retained_fraction": 0.9998733190449377,
+        "gaussian_truncation_kg": 2.975206719151174,
+        "grid_resolution_m": 1000.0,
+        "integrated_mass_kg": 23479.848922734094,
+        "maximum_kg_km2": 50.150680386599845,
+        "meteorological_bounds": [
+          95.0,
+          3.0,
+          108.0,
+          14.0
+        ],
+        "nodata": "null outside wind domain; excluded from mass integral",
+        "output_domain_cropped_kg": 3.000694709196978,
+        "output_domain_truncated": true,
+        "projection": "spherical LAEA centered 100E 8N; R=6371008.8m; regional planar diffusion approximation",
+        "puffs_used": 1500,
+        "raster_accounting_residual_kg": 0.0,
+        "requested_grid_resolution_m": 1000.0,
+        "shape": [
+          374,
+          890
+        ],
+        "threshold_area_km2": [
+          18189.0,
+          13264.0,
+          5133.0,
+          421.0,
+          0.0,
+          0.0
+        ]
+      },
+      "maximum_mass_balance_residual_kg": 2.2367885321727954e-10,
+      "old_end_exported_fraction": 0.8309519927910762,
+      "new_end_exported_fraction": 0.10308997783100785,
+      "polygon_gzip_total_bytes": 6897253,
+      "maximum_frame_polygon_gzip_bytes": 141962,
+      "runtime": {
+        "engine_elapsed_seconds": 3.065928138000004,
+        "peak_rss_bytes": 47915008,
+        "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
+        "exit_code": 0
+      },
+      "new_run_bytes": 32065338,
+      "manifest_sha256": "dad00e0214ca45c1bfecffd09d6cccb158278c27243592ed6d9c5afa576eb316",
+      "acceptance_8_september_19h_thai": {
+        "puffs": 1346,
+        "bands": 4,
+        "mass_balance": {
+          "airborne_kg": 16558.23196984667,
+          "deposited_kg": 0.0,
+          "exported_kg": 296.6140897681102,
+          "pending_kg": 13521.888568522969,
+          "pruned_kg": 0.0,
+          "released_kg": 16854.846059614865,
+          "residual_kg": 8.418510333285667e-11,
+          "scenario_mass_kg": 30376.734628137834,
+          "unresolved_kg": 0.0
+        },
+        "stats": {
+          "airborne_mass_kg": 16558.23196984667,
+          "below_display_threshold_mass_kg": 24.567405683813156,
+          "cell_value": "exact Gaussian cell-area mean; not point concentration",
+          "cutoff_sigma": 4.0,
+          "exported_fraction": 0.0175981488480523,
+          "gaussian_retained_fraction": 0.9998733190449377,
+          "gaussian_truncation_kg": 2.097612640081934,
+          "grid_resolution_m": 1000.0,
+          "integrated_mass_kg": 16556.134357206687,
+          "maximum_kg_km2": 33.884317251709085,
+          "meteorological_bounds": [
+            95.0,
+            3.0,
+            108.0,
+            14.0
+          ],
+          "nodata": "null outside wind domain; excluded from mass integral",
+          "output_domain_cropped_kg": 0.0,
+          "output_domain_truncated": true,
+          "projection": "spherical LAEA centered 100E 8N; R=6371008.8m; regional planar diffusion approximation",
+          "puffs_used": 1346,
+          "raster_accounting_residual_kg": 0.0,
+          "requested_grid_resolution_m": 1000.0,
+          "shape": [
+            377,
+            809
+          ],
+          "threshold_area_km2": [
+            22273.0,
+            14471.0,
+            3761.0,
+            183.0,
+            0.0,
+            0.0
+          ]
+        },
+        "geometry_validation": {
+          "method": "Rust marching-squares superlevels + GEOS difference + topology-preserving simplification + wind-domain clip",
+          "max_shift_m": 79.22118037411695,
+          "symmetric_difference_m2": 106183958.39865172,
+          "simplification_tolerance_m": 50.0
+        },
+        "gzip_bytes": 118229
+      }
+    },
+    {
+      "case": "august31-september3",
+      "run_id": "1788177600-cef40a55341c",
+      "status": "experimental",
+      "frames": 73,
+      "frames_with_polygons": 73,
+      "maximum_puffs": 713,
+      "grid_resolutions_m": [
+        1000.0
+      ],
+      "preferred_time_utc": "2026-09-03T12:00:00Z",
+      "preferred_puffs": 229,
+      "preferred_bands": 2,
+      "preferred_mass_loading_stats": {
+        "airborne_mass_kg": 233.66819645857439,
+        "below_display_threshold_mass_kg": 18.51556742055772,
+        "cell_value": "exact Gaussian cell-area mean; not point concentration",
+        "cutoff_sigma": 4.0,
+        "exported_fraction": 0.9937281642010559,
+        "gaussian_retained_fraction": 0.9998733190449377,
+        "gaussian_truncation_kg": 0.029601310295049643,
+        "grid_resolution_m": 1000.0,
+        "integrated_mass_kg": 231.02394158314635,
+        "maximum_kg_km2": 0.979220137887467,
+        "meteorological_bounds": [
+          95.0,
+          3.0,
+          108.0,
+          14.0
+        ],
+        "nodata": "null outside wind domain; excluded from mass integral",
+        "output_domain_cropped_kg": 2.6146535651329827,
+        "output_domain_truncated": true,
+        "projection": "spherical LAEA centered 100E 8N; R=6371008.8m; regional planar diffusion approximation",
+        "puffs_used": 229,
+        "raster_accounting_residual_kg": 0.0,
+        "requested_grid_resolution_m": 1000.0,
+        "shape": [
+          189,
+          883
+        ],
+        "threshold_area_km2": [
+          4121.0,
+          427.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "maximum_mass_balance_residual_kg": 6.039044819772243e-10,
+      "old_end_exported_fraction": 0.9978347641438111,
+      "new_end_exported_fraction": 0.9937281642010559,
+      "polygon_gzip_total_bytes": 3810304,
+      "maximum_frame_polygon_gzip_bytes": 112682,
+      "runtime": {
+        "engine_elapsed_seconds": 1.7157250079999926,
+        "peak_rss_bytes": 49364992,
+        "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
+        "exit_code": 0
+      },
+      "new_run_bytes": 24409573,
+      "manifest_sha256": "a69ae289b669ecc03d3cc81fe600a7ba598bd503fa7dcb174d839b1b423433c7"
+    },
+    {
+      "case": "august-27-30",
+      "run_id": "1787832000-33e2e3f310c5",
+      "status": "experimental",
+      "frames": 73,
+      "frames_with_polygons": 70,
+      "maximum_puffs": 711,
+      "grid_resolutions_m": [
+        1000.0
+      ],
+      "preferred_time_utc": "2026-08-30T12:00:00Z",
+      "preferred_puffs": 65,
+      "preferred_bands": 5,
+      "preferred_mass_loading_stats": {
+        "airborne_mass_kg": 7167.585234936473,
+        "below_display_threshold_mass_kg": 1.5240495671315308,
+        "cell_value": "exact Gaussian cell-area mean; not point concentration",
+        "cutoff_sigma": 4.0,
+        "exported_fraction": 0.22406511278941954,
+        "gaussian_retained_fraction": 0.9998733190449377,
+        "gaussian_truncation_kg": 0.9079965430519223,
+        "grid_resolution_m": 1000.0,
+        "integrated_mass_kg": 7166.677238393404,
+        "maximum_kg_km2": 136.22467439021838,
+        "meteorological_bounds": [
+          95.0,
+          3.0,
+          108.0,
+          14.0
+        ],
+        "nodata": "null outside wind domain; excluded from mass integral",
+        "output_domain_cropped_kg": 1.7280399333685637e-11,
+        "output_domain_truncated": true,
+        "projection": "spherical LAEA centered 100E 8N; R=6371008.8m; regional planar diffusion approximation",
+        "puffs_used": 65,
+        "raster_accounting_residual_kg": 0.0,
+        "requested_grid_resolution_m": 1000.0,
+        "shape": [
+          63,
+          198
+        ],
+        "threshold_area_km2": [
+          1398.0,
+          981.0,
+          506.0,
+          202.0,
+          4.0,
+          0.0
+        ]
+      },
+      "maximum_mass_balance_residual_kg": 8.640199666842818e-12,
+      "old_end_exported_fraction": 0.22406511278941943,
+      "new_end_exported_fraction": 0.22406511278941954,
+      "polygon_gzip_total_bytes": 2573237,
+      "maximum_frame_polygon_gzip_bytes": 73327,
+      "runtime": {
+        "engine_elapsed_seconds": 1.463373795999999,
+        "peak_rss_bytes": 37023744,
+        "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
+        "exit_code": 0
+      },
+      "new_run_bytes": 15750177,
+      "manifest_sha256": "19b759c81cbdbe275c193b67c816dfd99750d8168f4da16bf67726f8468c0dc3"
+    },
+    {
+      "case": "august-15-18",
+      "run_id": "1786795200-a05eb93bb600",
+      "status": "partial",
+      "frames": 73,
+      "frames_with_polygons": 73,
+      "maximum_puffs": 1624,
+      "grid_resolutions_m": [
+        1000.0
+      ],
+      "preferred_time_utc": "2026-08-17T12:00:00Z",
+      "preferred_puffs": 325,
+      "preferred_bands": 5,
+      "preferred_mass_loading_stats": {
+        "airborne_mass_kg": 80013.47135140555,
+        "below_display_threshold_mass_kg": 7.630734399237017,
+        "cell_value": "exact Gaussian cell-area mean; not point concentration",
+        "cutoff_sigma": 4.0,
+        "exported_fraction": 0.8451654655497306,
+        "gaussian_retained_fraction": 0.9998733190449377,
+        "gaussian_truncation_kg": 10.136182968650246,
+        "grid_resolution_m": 1000.0,
+        "integrated_mass_kg": 78992.88843540392,
+        "maximum_kg_km2": 127.07884785470323,
+        "meteorological_bounds": [
+          95.0,
+          3.0,
+          108.0,
+          14.0
+        ],
+        "nodata": "null outside wind domain; excluded from mass integral",
+        "output_domain_cropped_kg": 1010.446733032979,
+        "output_domain_truncated": true,
+        "projection": "spherical LAEA centered 100E 8N; R=6371008.8m; regional planar diffusion approximation",
+        "puffs_used": 325,
+        "raster_accounting_residual_kg": 0.0,
+        "requested_grid_resolution_m": 1000.0,
+        "shape": [
+          295,
+          875
+        ],
+        "threshold_area_km2": [
+          13116.0,
+          10643.0,
+          7361.0,
+          2028.0,
+          24.0,
+          0.0
+        ]
+      },
+      "maximum_mass_balance_residual_kg": 1.3387762010097504e-09,
+      "old_end_exported_fraction": 1.0000000000000029,
+      "new_end_exported_fraction": 0.972280015931643,
+      "polygon_gzip_total_bytes": 9015893,
+      "maximum_frame_polygon_gzip_bytes": 221021,
+      "runtime": {
+        "engine_elapsed_seconds": 1.7660839140000064,
+        "peak_rss_bytes": 40996864,
+        "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
+        "exit_code": 0
+      },
+      "new_run_bytes": 27531792,
+      "manifest_sha256": "038fb670519a4f5efdcfd52d30b89435844e08d004f8ab05e2b106237d1103de"
+    },
+    {
+      "case": "august-13-16",
+      "run_id": "1786622400-cc64cb3de902",
+      "status": "partial",
+      "frames": 73,
+      "frames_with_polygons": 73,
+      "maximum_puffs": 1915,
+      "grid_resolutions_m": [
+        1000.0
+      ],
+      "preferred_time_utc": "2026-08-15T12:00:00Z",
+      "preferred_puffs": 1836,
+      "preferred_bands": 5,
+      "preferred_mass_loading_stats": {
+        "airborne_mass_kg": 290877.4748640286,
+        "below_display_threshold_mass_kg": 10.655533226742927,
+        "cell_value": "exact Gaussian cell-area mean; not point concentration",
+        "cutoff_sigma": 4.0,
+        "exported_fraction": 0.2601644481891411,
+        "gaussian_retained_fraction": 0.9998733190449377,
+        "gaussian_truncation_kg": 36.848636321898084,
+        "grid_resolution_m": 1000.0,
+        "integrated_mass_kg": 288858.51189765404,
+        "maximum_kg_km2": 922.5285318395613,
+        "meteorological_bounds": [
+          95.0,
+          3.0,
+          108.0,
+          14.0
+        ],
+        "nodata": "null outside wind domain; excluded from mass integral",
+        "output_domain_cropped_kg": 1982.1143300526892,
+        "output_domain_truncated": true,
+        "projection": "spherical LAEA centered 100E 8N; R=6371008.8m; regional planar diffusion approximation",
+        "puffs_used": 1836,
+        "raster_accounting_residual_kg": 0.0,
+        "requested_grid_resolution_m": 1000.0,
+        "shape": [
+          434,
+          879
+        ],
+        "threshold_area_km2": [
+          19033.0,
+          15613.0,
+          11196.0,
+          5113.0,
+          556.0,
+          0.0
+        ]
+      },
+      "maximum_mass_balance_residual_kg": 3.14321368932724e-09,
+      "old_end_exported_fraction": 0.8733826881640622,
+      "new_end_exported_fraction": 0.38040874548391546,
+      "polygon_gzip_total_bytes": 9420421,
+      "maximum_frame_polygon_gzip_bytes": 264276,
+      "runtime": {
+        "engine_elapsed_seconds": 1.9595176140000063,
+        "peak_rss_bytes": 58204160,
+        "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
+        "exit_code": 0
+      },
+      "new_run_bytes": 29490478,
+      "manifest_sha256": "a1e6de8fcf7c20d7da25bf7b07eba52d699b4c6916ad7cd332ced727eb016d6a"
+    }
+  ],
+  "code_backup": "codex/before-smoke-gaussian",
+  "state_backup": "codex/smoke-state-before-gaussian",
+  "ci_url": "https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46545239523",
+  "backfill_url": "https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46483380288",
+  "production_http": {
+    "checked_at_utc": "2026-12-01T00:37:59.772776+00:00",
+    "assets_sha256": {
+      "index.html": "3c5881a3b80d08ab86ff1d08d40af4a137f298fc309d78348a08157691e200a7",
+      "app.js": "680a7709e9c1b01c2d4aa4d80424e16b576936823a25e90b4058d3a3961b4cd8",
+      "smoke.js": "8b0270a208052c275ffa4185762c7df7220d2b3865caed783794d75577c8a225",
+      "smoke.css": "433ad1a88be77cab7221de7a4b858a68055eea135081eff193775407342c0b2a",
+      "data/smoke/catalog.json": "8df59b7fcc2303469b8407e963576174e3485d41c4e9a3c2145aab71aab30800"
+    },
+    "cases": [
+      {
+        "case": "september-6-9",
+        "preferred_time_utc": "2026-09-09T12:00:00Z",
+        "puffs": 1500,
+        "polygon_bands": 4,
+        "sha256": "dad00e0214ca45c1bfecffd09d6cccb158278c27243592ed6d9c5afa576eb316",
+        "acceptance_19h_thai": {
+          "puffs": 1346,
+          "bands": 4,
+          "mass_loading_stats": {
+            "airborne_mass_kg": 16558.23196984667,
+            "below_display_threshold_mass_kg": 24.567405683813156,
+            "cell_value": "exact Gaussian cell-area mean; not point concentration",
+            "cutoff_sigma": 4.0,
+            "exported_fraction": 0.0175981488480523,
+            "gaussian_retained_fraction": 0.9998733190449377,
+            "gaussian_truncation_kg": 2.097612640081934,
+            "grid_resolution_m": 1000.0,
+            "integrated_mass_kg": 16556.134357206687,
+            "maximum_kg_km2": 33.884317251709085,
+            "meteorological_bounds": [
+              95.0,
+              3.0,
+              108.0,
+              14.0
+            ],
+            "nodata": "null outside wind domain; excluded from mass integral",
+            "output_domain_cropped_kg": 0.0,
+            "output_domain_truncated": true,
+            "projection": "spherical LAEA centered 100E 8N; R=6371008.8m; regional planar diffusion approximation",
+            "puffs_used": 1346,
+            "raster_accounting_residual_kg": 0.0,
+            "requested_grid_resolution_m": 1000.0,
+            "shape": [
+              377,
+              809
+            ],
+            "threshold_area_km2": [
+              22273.0,
+              14471.0,
+              3761.0,
+              183.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      },
+      {
+        "case": "august31-september3",
+        "preferred_time_utc": "2026-09-03T12:00:00Z",
+        "puffs": 229,
+        "polygon_bands": 2,
+        "sha256": "a69ae289b669ecc03d3cc81fe600a7ba598bd503fa7dcb174d839b1b423433c7"
+      },
+      {
+        "case": "august-27-30",
+        "preferred_time_utc": "2026-08-30T12:00:00Z",
+        "puffs": 65,
+        "polygon_bands": 5,
+        "sha256": "19b759c81cbdbe275c193b67c816dfd99750d8168f4da16bf67726f8468c0dc3"
+      },
+      {
+        "case": "august-15-18",
+        "preferred_time_utc": "2026-08-17T12:00:00Z",
+        "puffs": 325,
+        "polygon_bands": 5,
+        "sha256": "038fb670519a4f5efdcfd52d30b89435844e08d004f8ab05e2b106237d1103de"
+      },
+      {
+        "case": "august-13-16",
+        "preferred_time_utc": "2026-08-15T12:00:00Z",
+        "puffs": 1836,
+        "polygon_bands": 5,
+        "sha256": "a1e6de8fcf7c20d7da25bf7b07eba52d699b4c6916ad7cd332ced727eb016d6a"
+      }
+    ],
+    "live_reference_utc": "2026-12-01T00:00:00Z",
+    "live_run_id": "1796083200-09f72bdf4834",
+    "live_case_independent": true,
+    "live_mode": "horizontal_gaussian_puff",
+    "live_concentration_available": false
+  },
+  "implementation_sha": "f756771338bc18906d0acab20e9564250e432a30",
+  "historical_data_sha": "8cf6261cacbaf501d21b4970d62df16d4ed58b85",
+  "merge_sha": "163ace6ffa31dec1360d01da7cddadacaed7359c",
+  "published_snapshot_sha": "4d50d2d92dda2503ee9fd3d6e2bc387ad96d8f9a",
+  "platform_deployment_url": "https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46545851176",
+  "smoke_deployment_url": "https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46545851089",
+  "smoke_restart_deployment_url": "https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46546476239",
+  "production_restart": {
+    "reference_time_utc": "2026-12-01T00:00:00Z",
+    "checkpoint_sha256": "b83da7aba04c13a266868991106793ee3beed5816fc57076bb7d8e06c4649944",
+    "same_as_first_run": true,
+    "state_blob_sha": "113f67a2dc63869271f7d179e6d6d4d17e60c6c0",
+    "state_branch_commit": "8e2f147418d0d51abb98e2a0f1cd2e26bba0295c",
+    "last_success": {
+      "run_id": "1796083200-09f72bdf4834",
+      "reference_time_utc": "2026-12-01T00:00:00Z",
+      "frames": 72,
+      "status": "partial",
+      "elapsed_seconds": 0.7448477279999963,
+      "checkpoint_sha256": "b83da7aba04c13a266868991106793ee3beed5816fc57076bb7d8e06c4649944",
+      "public_bytes": 143776146,
+      "durable_bytes": 188959,
+      "mass_balance": {
+        "airborne_kg": -0.0,
+        "deposited_kg": 0.0,
+        "exported_kg": 0.0,
+        "pending_kg": 0.0,
+        "pruned_kg": 0.0,
+        "released_kg": -0.0,
+        "residual_kg": 0.0,
+        "scenario_mass_kg": -0.0,
+        "unresolved_kg": -0.0
+      }
+    }
+  },
+  "original_immutable_run_files_preserved": 755,
+  "screenshots": [
+    {
+      "path": "docs/previews/phase2b-production-controls.jpg",
+      "sha256": "761af0f345064086b0e294aa4c241e29430bbd7559df533ff1b6efdc79bda703",
+      "bytes": 68312
+    },
+    {
+      "path": "docs/previews/phase2b-production-dark.jpg",
+      "sha256": "38f71f9f1a9dfa87613b1033ff1b371016d31458d4d29f3e4064e6f40c514e2b",
+      "bytes": 85227
+    },
+    {
+      "path": "docs/previews/phase2b-production-desktop.jpg",
+      "sha256": "1622ca0204c17d3bd0986f183e756589308b50e776b6b9a6b443ade8c692f40a",
+      "bytes": 85525
+    },
+    {
+      "path": "docs/previews/phase2b-production-mobile-controls.jpg",
+      "sha256": "22b4873efb44519d3361705df90f92a081e99f2605908bd1d1b1e69bddd2c8dc",
+      "bytes": 35547
+    },
+    {
+      "path": "docs/previews/phase2b-production-mobile.jpg",
+      "sha256": "8941d0bec57169c8bd1d1fd3ec8f59a428f1bc2686d5ae7b178daf78a6f0c32a",
+      "bytes": 41355
+    },
+    {
+      "path": "docs/previews/phase2b-production-overview.jpg",
+      "sha256": "8f580d0d303e9f2db27e635692ed8ac15dafe49ee72645dadce5514c6e31f30e",
+      "bytes": 78517
+    }
+  ],
+  "browser_qa": {
+    "production_desktop": true,
+    "production_mobile_390x844": true,
+    "mobile_overflow": false,
+    "polygon_default": true,
+    "trajectories_default_hidden": true,
+    "timeline_24h_48h": true,
+    "opacity": true,
+    "partial_episode_label": true,
+    "live_case_independent": true,
+    "overview_summary_and_layer": true,
+    "air_and_fire_routes": true,
+    "light_dark_themes": true,
+    "no_observed_console_errors": true,
+    "controlled_polygon_503_fallback_to_real_trajectories": true
+  }
+}
