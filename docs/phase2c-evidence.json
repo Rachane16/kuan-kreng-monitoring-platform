@@ -2,7 +2,6 @@
   "phase": "2C",
   "updated_at_utc": "2026-12-01T06:18:11.205167+00:00",
   "implementation_sha": "501682910903d0dca9a95f5c54004f19131df270",
-  "current_checkout_sha": "9129911e80a3b87b0990dd7dd99bb4a0297f3e4e",
   "mock": false,
   "release_status": "published_verified_experimental_with_explicit_scientific_limits",
   "ci": {
@@ -1763,5 +1762,6 @@
     }
   ],
   "resource_policy_update": "Future verification preview artifacts retain manifest/checkpoint metadata only, not a duplicate full web tree; same engine/tests, packaging-only workflow change after tested release.",
-  "historical_engine_matches_tested_release": true
+  "historical_engine_matches_tested_release": true,
+  "initial_evidence_checkout_sha": "9129911e80a3b87b0990dd7dd99bb4a0297f3e4e"
 }
