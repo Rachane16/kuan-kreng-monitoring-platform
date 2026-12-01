@@ -26,7 +26,7 @@ pub fn save(path: &Path, state: &State) -> Result<()> {
     fs::write(path.with_extension("pending"), &bytes)?;
     write(
         &path.with_extension("json"),
-        &json!({"schema_version":4,"sha256":hash(&bytes),"config":crate::CONFIG,"time":state.time,"mock":state.mock,"dispersion":state.dispersion}),
+        &json!({"schema_version":4,"sha256":hash(&bytes),"config":crate::CONFIG,"time":state.time,"mock":state.mock,"dispersion":state.dispersion,"active_puffs":state.puffs.len(),"replay_required_from_utc":state.origin}),
     )?;
     if path.exists() {
         fs::remove_file(path)?;
@@ -95,6 +95,7 @@ pub fn restore(path: &Path) -> Result<State> {
             source_width_m: old.dispersion.source_width_m,
             grid_m: old.dispersion.grid_m,
             cutoff_sigma: old.dispersion.cutoff_sigma,
+            integration_dt_seconds: 300,
             vertical: None,
         };
         s.removals = s
@@ -254,6 +255,14 @@ pub fn publish(
     let mut meta = meta;
     let d = &first.dispersion;
     meta["scientific_mode"] = json!(d.mode);
+    meta["integration_step_seconds"] = json!(d.integration_dt_seconds);
+    meta["requested_horizon_hours"] = json!(72);
+    meta["available_horizon_hours"] = meta["available_hours"].clone();
+    meta["truncation_reason"] = if meta["available_hours"].as_u64().unwrap_or(0) < 72 {
+        json!("verified meteorological coverage/integration ended before requested 72h")
+    } else {
+        Value::Null
+    };
     meta["trajectory_available"] = json!(true);
     meta["mass_loading_available"] = json!(d.enabled());
     meta["scientific_validation_status"] =
@@ -261,6 +270,7 @@ pub fn publish(
     meta["dispersion_parameterization"] = json!({"configuration":d,"initial_sigma_m":d.initial_sigma(),"initial_sigma_basis":"variance of uniform 1km square, approximated as Gaussian","coefficient_basis":"experimental constant scenario; not calibrated or NOAA-validated","axes":"fixed output-plane x/y, not wind-aligned","growth":"sigma^2 = sigma0^2 + 2 K age","deposition":"none; mass-conserving baseline"});
     meta["threshold_configuration"] = json!({"quantity":"vertically_integrated_pm25_mass_loading","unit":"kg/km2","lower_bounds":crate::dispersion::THRESHOLDS,"basis":"experimental logarithmic display levels, sensitivity-tested; not health categories"});
     meta["meteorological_coverage"] = json!({"height_m":10,"vertical_transport":false,"bounds":[input.winds[0].longitudes[0],input.winds[0].latitudes[0],input.winds[0].longitudes.last(),input.winds[0].latitudes.last()],"domain_exit_accounting":"whole-puff center-exit export; Gaussian tail crop recorded separately"});
+    meta["domains"] = json!({"source_aoi":"original Kuan Kreng peat forest grid-day sources only","meteorological_domain":meta["meteorological_coverage"]["bounds"],"transport_domain":"verified wind rectangle, independent of source AOI","concentration_output_domain":"adaptive all-puff cutoff extent clipped to wind domain","display_domain":"user-selected map viewport"});
     meta["concentration_gate"] = json!({"available":false,"reason":"upstream GFS vertical fields exist but ingestion, BLH/stability/Kz/injection-height and vertical transport have not been validated","required":["same-event dynamic BLH","atmospheric stability and Kz","injection height","vertical transport","2m receptor normalization"]});
     if d.enabled() {
         meta["scientific_validation_status"] = json!("pending_geometry_validation");
@@ -291,6 +301,8 @@ pub fn publish(
         meta["averaging_period"] = json!("instantaneous");
         meta["mixing_height_source"]=json!("NOAA GFS HPBL; dynamic bilinear/linear at puff centers; diagnostic only under ground reflection");
         meta["vertical_parameterization"] = json!(d.vertical);
+        meta["injection_parameterization"] = json!({"method":"unallocated_grid_total_sensitivity","height_agl_m":d.vertical.as_ref().unwrap().injection_height_agl_m,"fuel_type":null,"validation_status":"experimental_not_locally_calibrated","basis":"declared mixed-fuel grid-total sensitivity reference, not observed plume rise or a fuel-specific allocation"});
+        meta["wind_height_policy"]=json!("interpolate U/V separately; pressure HGT converted consistently to geometric AGL; below-ground/nonmonotonic levels discarded; <=10m uses 10m wind; above highest profile unavailable; no vertical velocity");
         meta["units"]["concentration"] = json!("ug/m3");
         meta["concentration_threshold_configuration"] = json!({"lower_bounds":crate::vertical::SURFACE_THRESHOLDS,"unit":"ug/m3","basis":"source-specific instantaneous smoke visualization; not AQI or 24h health thresholds"});
         meta["deposition_enabled"] = json!({"dry":d.vertical.as_ref().unwrap().dry_velocity_m_s>0.,"wet":d.vertical.as_ref().unwrap().wet_enabled});

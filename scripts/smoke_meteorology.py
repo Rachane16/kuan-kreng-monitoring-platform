@@ -34,6 +34,8 @@ FIELDS={
  'cloud':('TCDC','entire atmosphere','atmosphere',0,('%',)),
 }
 BASELINE=('hpbl',)
+ARCHIVE_FIELDS=tuple(FIELDS)
+FIELDS.update(u10=('UGRD','10 m above ground','heightAboveGround',10,('m s**-1','m/s')),v10=('VGRD','10 m above ground','heightAboveGround',10,('m s**-1','m/s')))
 
 def select_records(index,names):
  rows=[line.split(':') for line in index.splitlines() if line.strip()];selected={}
@@ -52,15 +54,15 @@ def decode(raw,run,lead,names,source_url,byte_range,regional=False):
  result={};records={};axes=None
  offset=0
  while offset<len(raw):
-  if raw[offset:offset+4]!=b'GRIB' or raw[offset+7]!=2:raise ValueError('Not GRIB2')
+  if len(raw)-offset<16 or raw[offset:offset+4]!=b'GRIB' or raw[offset+7]!=2:raise ValueError('Not GRIB2')
   length=int.from_bytes(raw[offset+8:offset+16],'big')
-  if length<20 or offset+length>len(raw):raise ValueError('Truncated GRIB2 message')
+  if length<20 or offset+length>len(raw) or raw[offset+length-4:offset+length]!=b'7777':raise ValueError('Truncated GRIB2 message')
   message=codes_new_from_message(bytes(raw[offset:offset+length]));offset+=length
   try:
    get=lambda k:codes_get(message,k)
    # Param ID resolves GRIB aliases (HPBL can be 'blh' rather than 'hpbl').
    parameter=str(get('shortName'));level_type=get('typeOfLevel');level=int(get('level'))
-   aliases={'hpbl':('blh','hpbl'),'hgt_surface':('orog','gh'),'hgt925':('gh',),'hgt850':('gh',),'pres_surface':('sp','pres'),'temp2':('2t',),'u100':('100u','u'),'v100':('100v','v'),'u925':('u',),'v925':('v',),'temp925':('t',),'u850':('u',),'v850':('v',),'temp850':('t',),'prate':('prate',),'fricv':('fricv','fricv2'),'cloud':('tcc',)}
+   aliases={'hpbl':('blh','hpbl'),'hgt_surface':('orog','gh'),'hgt925':('gh',),'hgt850':('gh',),'pres_surface':('sp','pres'),'temp2':('2t',),'u100':('100u','u'),'v100':('100v','v'),'u925':('u',),'v925':('v',),'temp925':('t',),'u850':('u',),'v850':('v',),'temp850':('t',),'prate':('prate',),'fricv':('fricv','fricv2'),'cloud':('tcc',),'u10':('10u','u'),'v10':('10v','v')}
    matches=[name for name in names if (parameter in aliases[name] or (name=='hpbl' and get('centre')=='kwbc' and (get('discipline'),get('parameterCategory'),get('parameterNumber'))==(0,3,196))) and level_type==FIELDS[name][2] and level==FIELDS[name][3]]
    if len(matches)!=1:raise ValueError(f'Unexpected GRIB field {parameter}/{level_type}/{level}')
    name=matches[0]
@@ -105,7 +107,7 @@ def bounded_get(url,start,end):
    time.sleep(2**attempt)
 
 def acquire_archive(run,last,cache,enhanced=True):
- cache.mkdir(parents=True,exist_ok=True);names=tuple(FIELDS) if enhanced else BASELINE;frames=[];total_bytes=0;download_seconds=0.;decode_seconds=0.;axes=None
+ cache.mkdir(parents=True,exist_ok=True);names=ARCHIVE_FIELDS if enhanced else BASELINE;frames=[];total_bytes=0;download_seconds=0.;decode_seconds=0.;axes=None
  for lead in range(last+1):
   saved=cache/f'vertical-{lead:03d}.json.gz'
   if saved.exists():
@@ -131,7 +133,52 @@ def acquire_archive(run,last,cache,enhanced=True):
 
 def engine_met(m):
  if not m.get('verified') or m['bounds']!=list(BOUNDS) or m['native_resolution_degrees']!=.25:raise ValueError('Unverified vertical meteorology')
- return {k:m[k] for k in ['run','latitudes','longitudes','frames']}
+ if len(m['frames'])!=len(m['records']):raise ValueError('Missing meteorological provenance')
+ for f,record in zip(m['frames'],m['records']):
+  fields=record.get('fields',record)
+  for name,values in f['fields'].items():
+   r=fields.get(name,{})
+   if name not in FIELDS or len(values)!=2385 or r.get('quality_status')!='verified' or r.get('model_run_time_utc')!=m['run'] or timestamp(r.get('valid_time_utc','1970-01-01T00:00:00Z'))!=f['time'] or r.get('step_type')!='instant' or r.get('start_step')!=r.get('forecast_hour') or r.get('end_step')!=r.get('forecast_hour') or r.get('units') not in FIELDS[name][4] or len(r.get('source_checksum',''))!=64:raise ValueError('Unverified field/run/units/interval: '+name)
+ return dict(run=m['run'],latitudes=m['latitudes'],longitudes=m['longitudes'],frames=[dict(time=f['time'],fields={k:v for k,v in f['fields'].items() if k not in ('u10','v10')}) for f in m['frames']])
+
+def acquire_current(run,reference,cache):
+ """Cache immutable native regional U10/V10/HPBL fields of ONE current run.
+
+ Serialization and 0.6s pacing stay below NOMADS' documented 120 hits/minute.
+ Profiles remain optional: live baseline uses 10m transport explicitly.
+ """
+ cache.mkdir(parents=True,exist_ok=True);last=min(120,(reference-run)//3600+72)
+ if not 0<=reference-run<=120*3600:raise ValueError('Current GFS run does not cover NOW')
+ frames=[];records=[];axes=None;downloaded=0;started=time.perf_counter();network=0.
+ for lead in range(last+1):
+  path=cache/f'f{lead:03d}.json.gz'
+  if path.exists():value=load(path)
+  else:
+   d=datetime.fromtimestamp(run,timezone.utc)
+   params=dict(file=f'gfs.t{d:%H}z.pgrb2.0p25.f{lead:03d}',dir=f'/gfs.{d:%Y%m%d}/{d:%H}/atmos',var_UGRD='on',var_VGRD='on',var_HPBL='on',lev_10_m_above_ground='on',lev_surface='on',subregion='',leftlon=BOUNDS[0],rightlon=BOUNDS[2],bottomlat=BOUNDS[1],toplat=BOUNDS[3])
+   start=time.perf_counter()
+   for attempt in range(4):
+    try:
+     with requests.get('https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl',params=params,stream=True,timeout=90) as response:
+      response.raise_for_status();url=response.url;raw=bytearray()
+      for chunk in response.iter_content(65536):
+       raw.extend(chunk)
+       if len(raw)>4*1024*1024:raise ValueError('Regional NOMADS response exceeds 4 MiB; global download refused')
+     fields,provenance,current=decode(raw,run,lead,['hpbl','u10','v10'],url,None,True)
+     value=dict(run=iso(run),lead=lead,axes=current,fields=fields,records=provenance);break
+    except (requests.RequestException,ValueError):
+     if attempt==3:raise
+     time.sleep(2**attempt)
+   network+=time.perf_counter()-start;downloaded+=len(raw)
+   path.write_bytes(gzip.compress(json.dumps(value,separators=(',',':')).encode(),mtime=0));time.sleep(.6)
+  if value['run']!=iso(run) or value['lead']!=lead:raise ValueError('Live cache run mismatch')
+  if axes is not None and axes!=value['axes']:raise ValueError('Live grid changed')
+  axes=value['axes'];frames.append(dict(time=run+lead*3600,fields=value['fields']));records.append(value['records'])
+  if lead%24==0:print(f'NOAA NOMADS regional smoke: {lead+1}/{last+1} hours',flush=True)
+ m=dict(schema_version=1,run=iso(run),latitudes=axes[0],longitudes=axes[1],frames=frames,records=records,bounds=list(BOUNDS),native_resolution_degrees=.25,verified=True,measurement=dict(downloaded_bytes=downloaded,download_seconds=network,total_seconds=time.perf_counter()-started,variables=3,grid_points=2385))
+ w=dict(schema_version=2,dataset_id='noaa_gfs_10m_wind',provider='NOAA NOMADS verified regional U/V + HPBL',model_run_time=iso(run),retrieved_at_utc=records[-1]['hpbl']['retrieved_at'],native_resolution_degrees=.25,height_m=10,unit='m/s',row_order='south_to_north',column_order='west_to_east',flattening='row_major',latitudes=axes[0],longitudes=axes[1],bounds=list(BOUNDS),window_start_utc=iso(run),window_end_utc=iso(run+last*3600),frames=[dict(forecast_hour=i,model_run_time=iso(run),valid_time=iso(f['time']),u=f['fields']['u10'],v=f['fields']['v10']) for i,f in enumerate(frames)])
+ w['content_sha256']=hashlib.sha256(json.dumps(w,separators=(',',':'),sort_keys=True).encode()).hexdigest()
+ return m,w
 
 if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('--run',required=True);p.add_argument('--last',type=int,default=108);p.add_argument('--cache',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--baseline-only',action='store_true');a=p.parse_args()

@@ -96,6 +96,10 @@ impl Input {
                 !self.meteorology.is_empty(),
                 "quasi-3D requires verified dynamic HPBL"
             );
+            ensure!(
+                crate::vertical::has_coverage(self, self.reference as f64),
+                "NOW outside same-run vertical meteorology coverage"
+            );
         }
         Ok(())
     }

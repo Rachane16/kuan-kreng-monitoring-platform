@@ -152,6 +152,22 @@ pub fn sample(input: &Input, name: &str, lon: f64, lat: f64, time: f64) -> Optio
     }
     None
 }
+pub fn has_coverage(input: &Input, time: f64) -> bool {
+    let Some(w) =
+        input.winds.iter().rev().find(|w| {
+            time >= w.frames[0].time as f64 && time <= w.frames.last().unwrap().time as f64
+        })
+    else {
+        return false;
+    };
+    input
+        .meteorology
+        .iter()
+        .find(|m| m.run == w.run)
+        .is_some_and(|m| {
+            time >= m.frames[0].time as f64 && time <= m.frames.last().unwrap().time as f64
+        })
+}
 pub fn wind(input: &Input, lon: f64, lat: f64, time: f64, height: f64) -> Option<(f64, f64)> {
     let base = interpolation::sample(&input.winds, lon, lat, time)?;
     let config = input.dispersion.vertical.as_ref()?;

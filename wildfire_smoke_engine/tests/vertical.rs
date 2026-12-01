@@ -266,3 +266,153 @@ fn receptor_height_and_injection_sensitivity() {
     assert!(reflected_vertical(2., 5., 10.) > reflected_vertical(2., 100., 10.));
     assert!(reflected_vertical(2., 30., 10.) < reflected_vertical(30., 30., 10.));
 }
+#[test]
+fn no_active_puffs_still_need_vertical_coverage_and_forecast_stops_honestly() {
+    let mut i = input();
+    i.events.clear();
+    i.meteorology[0].frames.truncate(3);
+    i.validate().unwrap();
+    let s = state(&i, 3600);
+    let future = wildfire_smoke_engine::forecast::frames(&s, &i).unwrap();
+    assert_eq!(future.len(), 2);
+    i.reference = 3 * 3600;
+    assert!(i.validate().is_err());
+}
+#[test]
+fn configurable_integration_step_preserves_calm_mass_and_variance() {
+    let mut i = input();
+    let baseline = state(&i, 3600);
+    for dt in [60, 150, 300] {
+        i.dispersion.integration_dt_seconds = dt;
+        let s = state(&i, 3600);
+        assert_eq!(s.balance(), baseline.balance());
+        assert_eq!(s.puffs.len(), baseline.puffs.len());
+        for (a, b) in s.puffs.iter().zip(&baseline.puffs) {
+            assert!((a.sigma_z_m.unwrap() - b.sigma_z_m.unwrap()).abs() < 1e-10);
+        }
+    }
+}
+#[test]
+fn sealed_source_revision_with_deposition_uses_actual_export_baseline() {
+    let mut i = input();
+    for f in &mut i.winds[0].frames {
+        f.u = vec![50.; 4];
+    }
+    let v = i.dispersion.vertical.as_mut().unwrap();
+    v.dry_velocity_m_s = 0.01;
+    v.wet_enabled = true;
+    for f in &mut i.meteorology[0].frames {
+        f.fields.insert("prate".into(), vec![1. / 3600.; 4]);
+    }
+    i.reference = 108000;
+    let mut s = state(&i, 108000);
+    assert!(s.puffs.is_empty());
+    s.seal_idle();
+    assert!(!s.sealed.is_empty());
+    i.events[0].mass_kg = 432.;
+    assert!(s.reconcile(&i).unwrap());
+    s.advance(108000, &i).unwrap();
+    let b = s.balance();
+    assert!((b["released_kg"].as_f64().unwrap() - 432.).abs() < 1e-8);
+    assert!(b["residual_kg"].as_f64().unwrap().abs() < 1e-8);
+}
+#[test]
+fn empty_v3_migration_preserves_sealed_ledger_and_rejects_active_vertical_guess() {
+    use std::collections::BTreeMap;
+    type OldPuff = (
+        String,
+        f64,
+        f64,
+        f64,
+        i64,
+        Vec<[f64; 3]>,
+        f64,
+        f64,
+        Option<f64>,
+        f64,
+        f64,
+        f64,
+    );
+    #[derive(serde::Serialize)]
+    struct V3 {
+        schema_version: u32,
+        config: String,
+        mock: bool,
+        origin: i64,
+        time: i64,
+        ledger: BTreeMap<String, wildfire_smoke_engine::state::Ledger>,
+        puffs: Vec<OldPuff>,
+        exported_kg: f64,
+        sealed: BTreeMap<String, wildfire_smoke_engine::state::Ledger>,
+        base_exported_kg: f64,
+        dispersion: (String, f64, f64, f64, f64, f64),
+    }
+    let mut event = input().events.remove(0);
+    event.mass_kg = 10.;
+    let mut sealed = BTreeMap::new();
+    sealed.insert(
+        event.id.clone(),
+        wildfire_smoke_engine::state::Ledger {
+            event,
+            accounted_until: 86400,
+            released_kg: 10.,
+            unresolved_kg: 0.,
+        },
+    );
+    let mut old = V3 {
+        schema_version: 3,
+        config: "surface-rk2-v3;sealed-idle-ledger".into(),
+        mock: false,
+        origin: 86400,
+        time: 86400,
+        ledger: BTreeMap::new(),
+        puffs: vec![],
+        exported_kg: 10.,
+        sealed,
+        base_exported_kg: 10.,
+        dispersion: (
+            "horizontal_gaussian_puff".into(),
+            25.,
+            25.,
+            1000.,
+            1000.,
+            4.,
+        ),
+    };
+    let dir = std::env::temp_dir().join(format!("quasi-v3-migration-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("state.bin");
+    for active in [false, true] {
+        if active {
+            old.puffs.push((
+                "source".into(),
+                1.,
+                100.,
+                8.,
+                0,
+                vec![],
+                300.,
+                300.,
+                None,
+                288.675,
+                1.,
+                0.,
+            ));
+        }
+        let bytes = bincode::serialize(&old).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        wildfire_smoke_engine::export::write(&path.with_extension("json"),&serde_json::json!({"schema_version":3,"sha256":wildfire_smoke_engine::export::hash(&bytes)})).unwrap();
+        let restored = wildfire_smoke_engine::export::restore(&path);
+        if active {
+            assert!(restored.is_err());
+            assert_eq!(bytes, std::fs::read(&path).unwrap());
+        } else {
+            let s = restored.unwrap();
+            assert_eq!(s.schema_version, 4);
+            assert_eq!(s.sealed.len(), 1);
+            assert_eq!(s.balance()["exported_kg"], 10.);
+            s.verify().unwrap();
+        }
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}

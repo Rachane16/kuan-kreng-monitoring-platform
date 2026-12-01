@@ -189,8 +189,17 @@ impl State {
     pub fn advance(&mut self, target: i64, input: &Input) -> Result<()> {
         ensure!(target >= self.time, "backward integration");
         while self.time < target {
-            let end = (self.time + 300).min(target);
+            let end = (self.time + i64::from(self.dispersion.integration_dt_seconds))
+                .min(target)
+                .min((self.time / 600 + 1) * 600);
             let dt = (end - self.time) as f64;
+            if self.dispersion.quasi() {
+                ensure!(
+                    crate::vertical::has_coverage(input, self.time as f64)
+                        && crate::vertical::has_coverage(input, end as f64),
+                    "missing same-run vertical meteorological coverage; checkpoint retained"
+                );
+            }
             let mut keep = Vec::with_capacity(self.puffs.len());
             for mut p in self.puffs.drain(..) {
                 if let Some((x, y)) =

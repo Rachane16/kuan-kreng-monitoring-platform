@@ -17,6 +17,7 @@ pub struct Dispersion {
     pub source_width_m: f64,
     pub grid_m: f64,
     pub cutoff_sigma: f64,
+    pub integration_dt_seconds: u32,
     pub vertical: Option<crate::vertical::Vertical>,
 }
 impl Default for Dispersion {
@@ -28,6 +29,7 @@ impl Default for Dispersion {
             source_width_m: 1000.,
             grid_m: 1000.,
             cutoff_sigma: 4.,
+            integration_dt_seconds: 300,
             vertical: None,
         }
     }
@@ -69,6 +71,10 @@ impl Dispersion {
         ensure!(
             [500., 1000., 2000.].contains(&self.grid_m) && [3., 4.].contains(&self.cutoff_sigma),
             "invalid grid or cutoff"
+        );
+        ensure!(
+            [60, 150, 300].contains(&self.integration_dt_seconds),
+            "unsupported integration step; must divide release/output intervals"
         );
         Ok(())
     }

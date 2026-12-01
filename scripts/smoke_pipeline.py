@@ -75,9 +75,16 @@ def adapt_events(day):
     return events
 
 
-def prepare(data, durable, reference, code_sha):
+def prepare(data, durable, reference, code_sha, quasi=False):
     manifest = load(data / 'manifest.json')
     wind = load(data / 'air/wind_gfs.json')
+    met=None
+    if quasi:
+        from smoke_meteorology import acquire_current,engine_met
+        pack=hashlib.sha256(wind['model_run_time'].encode()).hexdigest()[:16]
+        met,wind=acquire_current(timestamp(wind['model_run_time']),reference,durable/'met-cache'/pack)
+        public=durable/'current-regional-wind.json.gz';public.parent.mkdir(parents=True,exist_ok=True)
+        public.write_bytes(gzip.compress(json.dumps(wind,separators=(',',':')).encode(),mtime=0))
     current = adapt_wind(wind)
     durable.mkdir(parents=True, exist_ok=True)
     archive_path = durable / 'winds.json.gz'
@@ -90,7 +97,11 @@ def prepare(data, durable, reference, code_sha):
         current['frames'] = sorted(merged.values(), key=lambda f: f['time'])
     # Old runs retain historical frames and one bracketing hour, not 72h of obsolete forecasts.
     archives = [dict(w,frames=[f for f in w['frames'] if f['time']<=reference+3600]) for w in archives if w['run'] != current['run']]
-    archives = [w for w in archives if w['frames'] and w['frames'][-1]['time'] >= reference - 96*3600]
+    retention_start=reference-96*3600
+    if (durable/'state.json').exists():
+        previous=load(durable/'state.json')
+        if previous.get('active_puffs',0)>0:retention_start=min(retention_start,previous['replay_required_from_utc'])
+    archives = [w for w in archives if w['frames'] and w['frames'][-1]['time'] >= retention_start]
     archives.append(current)
     archives.sort(key=lambda w: timestamp(w['run']))
     events, states, files, hotspots = [], [], {}, []
@@ -130,6 +141,20 @@ def prepare(data, durable, reference, code_sha):
                        wind_retrieved_at_utc=wind['retrieved_at_utc'],
                        native_resolution_degrees=wind['native_resolution_degrees'],
                        first_available_wind_utc=datetime.fromtimestamp(min(w['frames'][0]['time'] for w in archives), timezone.utc).isoformat()))
+    if quasi:
+        from smoke_gaussian import QUASI_PARAMETERS
+        payload['dispersion']=QUASI_PARAMETERS
+        met_dir=durable/'met';met_dir.mkdir(exist_ok=True)
+        path=met_dir/(hashlib.sha256(met['run'].encode()).hexdigest()[:16]+'.json.gz')
+        path.write_bytes(gzip.compress(json.dumps(engine_met(met),separators=(',',':')).encode(),mtime=0))
+        payload['meteorology']=[load(p) for p in sorted(met_dir.glob('*.json.gz'))]
+        payload['meteorology']=[m for m in payload['meteorology'] if m['run'] in {w['run'] for w in archives}]
+        retained_runs={hashlib.sha256(m['run'].encode()).hexdigest()[:16] for m in payload['meteorology']}
+        for old in met_dir.glob('*.json.gz'):
+            if old.name.removesuffix('.json.gz') not in retained_runs:old.unlink()
+        if sum(p.stat().st_size for p in durable.rglob('*') if p.is_file())>200*1024*1024:raise ValueError('Quasi-3D archive exceeds 200 MiB budget; checkpoint retained, explicit replay/archive review required')
+        payload['provenance']['vertical_meteorology_measurement']=met['measurement']
+        payload['provenance']['vertical_meteorology_sha256']=hashlib.sha256(json.dumps(met,separators=(',',':'),sort_keys=True).encode()).hexdigest()
     return payload, archives, dict(type='FeatureCollection', features=hotspots)
 
 
@@ -190,9 +215,9 @@ def validate_output(root):
     return m
 
 
-def run(data, durable, engine, reference, code_sha):
+def run(data, durable, engine, reference, code_sha, quasi=False):
     started = time.perf_counter()
-    payload, archives, hotspots = prepare(data, durable, reference, code_sha)
+    payload, archives, hotspots = prepare(data, durable, reference, code_sha,quasi)
     with tempfile.TemporaryDirectory(prefix='smoke-', dir=data.parent.parent) as tmp:
         tmp = Path(tmp)
         atomic_json(tmp/'input.json', payload)
@@ -204,7 +229,7 @@ def run(data, durable, engine, reference, code_sha):
         from smoke_gaussian import normalize_output
         normalize_output(tmp/'output')
         m = validate_output(tmp/'output')
-        atomic_json(tmp/'output'/f"runs/{m['active_run_id']}/wind.json",load(data/'air/wind_gfs.json'))
+        atomic_json(tmp/'output'/f"runs/{m['active_run_id']}/wind.json",load(durable/'current-regional-wind.json.gz') if quasi else load(data/'air/wind_gfs.json'))
         # Compress each lazy-load frame independently. Never commit changing rasters/GRIB.
         for f in m['frames']:
             for key in ['concentration_path', 'trajectory_path']+(['mass_loading_path','raster_path'] if m.get('mass_loading_available') else [])+(['surface_raster_path'] if m.get('concentration_available') else []):
@@ -219,7 +244,7 @@ def run(data, durable, engine, reference, code_sha):
         atomic_json(tmp/'output'/f"runs/{m['active_run_id']}/metadata.json",m)
         atomic_json(tmp/'output'/'manifest.json',m)
         validate_output(tmp/'output')
-        if sum(p.stat().st_size for p in (tmp/'output').rglob('*') if p.is_file())>40*1024*1024:raise ValueError('Compressed smoke run exceeds 40 MiB; keep last good snapshot')
+        if sum(p.stat().st_size for p in (tmp/'output').rglob('*') if p.is_file())>(72 if quasi else 40)*1024*1024:raise ValueError('Compressed smoke run exceeds budget; keep last good snapshot')
         atomic_json(tmp/'output'/f"runs/{m['active_run_id']}/hotspots.geojson", hotspots)
         output = data/'smoke'
         output.mkdir(parents=True, exist_ok=True)
@@ -272,7 +297,15 @@ if __name__ == '__main__':
     p.add_argument('--durable',type=Path,default=Path('.smoke-state'))
     p.add_argument('--engine',type=Path,default=Path('wildfire_smoke_engine/target/release/wildfire_smoke_engine'))
     p.add_argument('--reference',help='UTC ISO; default actual current UTC hour')
+    p.add_argument('--quasi',action='store_true',help='Separate quasi-3D state; keep horizontal output as fallback')
     a=p.parse_args()
     ref=timestamp(a.reference) if a.reference else int(datetime.now(timezone.utc).timestamp())//3600*3600
     code=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
     run(a.data,a.durable,a.engine,ref,code)
+    if a.quasi:
+        try:run(a.data,a.durable/'quasi3d',a.engine,ref,code,True)
+        except Exception as error:
+            # Horizontal publication succeeded independently. Never fabricate a zero
+            # concentration when NOAA/physics fails; retain its verified fallback.
+            m=load(a.data/'smoke/manifest.json');m['concentration_gate']=dict(available=False,reason='Quasi-3D unavailable; verified horizontal fallback: '+str(error)[:500]);atomic_json(a.data/'smoke/manifest.json',m)
+            print('::warning::Quasi-3D unavailable; verified Phase 2B layer retained: '+str(error)[:500],flush=True)

@@ -10,7 +10,7 @@ test('trajectory requires actual vertex times and matching frame',()=>{
  assert.equal(S.geojson(fc,frame,'trajectory'),fc);fc.features[0].properties.point_times_utc[1]='2026-12-01T00:00:00Z';assert.throws(()=>S.geojson(fc,frame,'trajectory'));
 });
 test('concentration bands reject arbitrary point values and nonfinite geometry',()=>{
- const fc={type:'FeatureCollection',features:[{geometry:{type:'Polygon',coordinates:[[[100,8],[100.1,8],[100,8.1],[100,8]]]},properties:{valid_time_utc:frame.valid_time_utc,forecast_hour:0,concentration_band:1,concentration_lower_ugm3:1,concentration_upper_ugm3:5}}]};
+ const fc={type:'FeatureCollection',features:[{geometry:{type:'Polygon',coordinates:[[[100,8],[100.1,8],[100,8.1],[100,8]]]},properties:{valid_time_utc:frame.valid_time_utc,forecast_hour:0,concentration_band:1,concentration_lower_ugm3:1,concentration_upper_ugm3:5,unit:'ug/m3',quantity:'source_specific_surface_smoke_pm25',receptor_height_agl_m:2}}]};
  S.geojson(fc,frame,'concentration');fc.features[0].geometry.coordinates[0][0][0]=NaN;assert.throws(()=>S.geojson(fc,frame,'concentration'));
 });
 
@@ -32,4 +32,13 @@ test('historical reconstruction is not marked stale merely for an old valid date
 test('historical catalog accepts only isolated manifests and actual fire dates',()=>{
  const c={schema_version:1,cases:[{id:'september-6-9',manifest_path:'history/september-6-9/manifest.json',preferred_time_utc:'2026-09-09T12:00:00Z',fire_dates:[{date:'2026-09-09',valid_time_utc:'2026-09-09T12:00:00Z',observations:8}]}]};
  assert.equal(S.caseCatalog(c).length,1);c.cases[0].manifest_path='../manifest.json';assert.throws(()=>S.caseCatalog(c));assert.deepEqual(S.caseCatalog(null),[]);
+});
+test('quasi3D cannot open surface layer by flipping a flag or mixing quantities',()=>{
+ const m=manifest();Object.assign(m,{scientific_mode:'quasi_3d_gaussian_puff',mass_loading_available:true,concentration_available:true,physics_configuration_complete:true,units:{mass_loading:'kg/km2',concentration:'ug/m3'},receptor_height_agl_m:2,averaging_period:'instantaneous',scientific_validation_status:'numerically_verified_experimental_not_observationally_validated',concentration_gate:{status:'numerical_raster_geometry_gates_passed_pending_observations'},vertical_parameterization:{declaration:'experimental_sensitivity_not_calibrated'}});
+ Object.assign(m.frames[0],{active_puffs:1346,mass_loading_stats:{puffs_used:1346},concentration_stats:{puffs_used:1346},mass_loading_path:`runs/${m.active_run_id}/mass_loading/f000.geojson.gz`,surface_raster_path:`runs/${m.active_run_id}/surface_raster/f000.json.gz`});assert.equal(S.manifest(m),m);
+ for(const change of [m=>m.units.concentration='kg/km2',m=>m.physics_configuration_complete=false,m=>m.receptor_height_agl_m=100,m=>m.averaging_period='24h',m=>m.frames[0].concentration_stats.puffs_used=128,m=>m.concentration_gate.status='pending']){const bad=structuredClone(m);change(bad);assert.throws(()=>S.manifest(bad));}
+});
+test('surface smoke rejects AQI classification and wrong receptor or units',()=>{
+ const fc={type:'FeatureCollection',features:[{geometry:{type:'Polygon',coordinates:[[[100,8],[100.1,8],[100,8.1],[100,8]]]},properties:{valid_time_utc:frame.valid_time_utc,forecast_hour:0,concentration_band:1,concentration_lower_ugm3:1,concentration_upper_ugm3:5,unit:'ug/m3',quantity:'source_specific_surface_smoke_pm25',receptor_height_agl_m:2}}]};assert.equal(S.geojson(fc,frame,'concentration'),fc);
+ for(const change of [p=>p.aqi_level=1,p=>p.unit='kg/km2',p=>p.receptor_height_agl_m=0,p=>p.quantity='total_ambient_pm25']){const bad=structuredClone(fc);change(bad.features[0].properties);assert.throws(()=>S.geojson(bad,frame,'concentration'));}
 });
