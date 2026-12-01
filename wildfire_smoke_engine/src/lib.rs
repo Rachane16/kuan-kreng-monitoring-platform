@@ -6,6 +6,7 @@ pub mod geo;
 pub mod ingest;
 pub mod interpolation;
 pub mod state;
+pub mod vertical;
 
 pub const CONFIG: &str =
-    "surface-rk2-v3;sealed-idle-ledger;dt300;release600;uniform86400;no-deposition;gaussian-cell-mean-v1";
+    "quasi3d-rk2-v4;sealed-idle-ledger;dt300;release600;uniform86400;gaussian-cell-mean-v1;vertical-variance-history";

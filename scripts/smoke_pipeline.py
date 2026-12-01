@@ -135,9 +135,13 @@ def prepare(data, durable, reference, code_sha):
 
 def validate_output(root):
     m = load(root / 'manifest.json')
-    if m['schema_version'] != 1 or m['mock'] or m['scientific_mode'] not in ('trajectory_only','horizontal_gaussian_puff') or m['concentration_available']:
+    if m['schema_version'] != 1 or m['mock'] or m['scientific_mode'] not in ('trajectory_only','horizontal_gaussian_puff','quasi_3d_gaussian_puff'):
         raise ValueError('Invalid production scientific mode')
-    gaussian=m['scientific_mode']=='horizontal_gaussian_puff'
+    quasi=m['scientific_mode']=='quasi_3d_gaussian_puff'
+    gaussian=m['scientific_mode'] in ('horizontal_gaussian_puff','quasi_3d_gaussian_puff')
+    if quasi:
+        if not m.get('concentration_available') or not m.get('physics_configuration_complete') or m.get('units',{}).get('concentration')!='ug/m3' or m.get('concentration_gate',{}).get('status')!='numerical_raster_geometry_gates_passed_pending_observations':raise ValueError('Unvalidated quasi-3D metadata')
+    elif m['concentration_available']:raise ValueError('Concentration is unavailable in horizontal mode')
     if gaussian:
         from smoke_gaussian import VALIDATION
         if not m.get('mass_loading_available') or m.get('scientific_validation_status')!=VALIDATION or m.get('units',{}).get('mass_loading')!='kg/km2':raise ValueError('Unvalidated Gaussian metadata')
@@ -154,6 +158,11 @@ def validate_output(root):
                 expected=f"runs/{m['active_run_id']}/{folder}/f{i:03}.{ext}"
                 if f.get(key,'').removesuffix('.gz')!=expected:raise ValueError('Gaussian path crosses run')
             validate_frame(root,m,f)
+        if quasi:
+            expected=f"runs/{m['active_run_id']}/surface_raster/f{i:03}.json"
+            if f.get('surface_raster_path','').removesuffix('.gz')!=expected:raise ValueError('Surface raster crosses run')
+            from smoke_gaussian import validate_surface_frame
+            validate_surface_frame(root,m,f)
         for key in ['concentration_path', 'trajectory_path']:
             p = root / f[key]
             if not p.resolve().is_relative_to(root.resolve()):
@@ -161,6 +170,7 @@ def validate_output(root):
             fc = load(p)
             if fc['type'] != 'FeatureCollection' or not isinstance(fc['features'], list):
                 raise ValueError('Invalid GeoJSON')
+            if key == 'concentration_path' and quasi:continue
             if key == 'concentration_path' and fc['features']:
                 raise ValueError('Unvalidated concentration polygon')
             for item in fc['features']:
@@ -197,7 +207,7 @@ def run(data, durable, engine, reference, code_sha):
         atomic_json(tmp/'output'/f"runs/{m['active_run_id']}/wind.json",load(data/'air/wind_gfs.json'))
         # Compress each lazy-load frame independently. Never commit changing rasters/GRIB.
         for f in m['frames']:
-            for key in ['concentration_path', 'trajectory_path']+(['mass_loading_path','raster_path'] if m.get('mass_loading_available') else []):
+            for key in ['concentration_path', 'trajectory_path']+(['mass_loading_path','raster_path'] if m.get('mass_loading_available') else [])+(['surface_raster_path'] if m.get('concentration_available') else []):
                 path=tmp/'output'/f[key]
                 path.with_suffix(path.suffix+'.gz').write_bytes(gzip.compress(path.read_bytes(),mtime=0))
                 path.unlink()

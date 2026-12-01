@@ -31,6 +31,7 @@ fn input() -> Input {
                 .collect(),
         }],
         provenance: serde_json::json!({}),
+        meteorology: vec![],
         dispersion: Dispersion {
             mode: "horizontal_gaussian_puff".into(),
             ..Default::default()
@@ -264,7 +265,7 @@ fn empty_v2_checkpoint_migration_and_nonempty_refusal() {
             assert!(result.is_err());
             assert_eq!(bytes, std::fs::read(&path).unwrap());
         } else {
-            assert_eq!(result.unwrap().schema_version, 3);
+            assert_eq!(result.unwrap().schema_version, 4);
         }
     }
     std::fs::remove_dir_all(dir).unwrap();
