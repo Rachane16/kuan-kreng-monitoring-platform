@@ -73,9 +73,8 @@ jobs:
           retention-days: 1
       - uses: actions/upload-artifact@v4
         with:
-          name: smoke-preview-${{ runner.os }}
+          name: smoke-run-metadata-${{ runner.os }}
           path: |
-            web
+            web/data/smoke/manifest.json
             .smoke-state/last_success.json
-            wildfire_smoke_engine/target/release/wildfire_smoke_engine.exe
           retention-days: 1

@@ -1,0 +1,111 @@
+{
+  "verified_at_utc": "2026-12-01T05:32:01.161053+00:00",
+  "url": "https://rachane16.github.io/kuan-kreng-monitoring-platform/",
+  "smoke_script_sha256": "6b20259e6cfb112faf1d90450a897d0b13bece75bd922500b1f147f43dd23e59",
+  "manifest_and_vector_HTTP_checks": [
+    {
+      "case": "live",
+      "run": "1796101200-46bbe57a67a2",
+      "reference": "2026-12-01T05:00:00Z",
+      "available_hours": 72,
+      "concentration_available": true,
+      "source_state": "partial",
+      "status": "partial",
+      "code_sha": "1d0f2784438c40288f3a09afbc22f7342f958413",
+      "wind_run": "2026-11-30T18:00:00Z",
+      "active_puffs": 0,
+      "frames_sampled": [
+        0,
+        24,
+        72
+      ]
+    },
+    {
+      "case": "august-13-16",
+      "run": "1786622400-3babc379779c",
+      "reference": "2026-08-13T12:00:00Z",
+      "available_hours": 72,
+      "concentration_available": true,
+      "source_state": "partial",
+      "status": "partial",
+      "code_sha": "501682910903d0dca9a95f5c54004f19131df270",
+      "wind_run": "2026-08-12T00:00:00Z",
+      "active_puffs": 260,
+      "frames_sampled": [
+        0,
+        48,
+        72
+      ]
+    },
+    {
+      "case": "august-15-18",
+      "run": "1786795200-b6123990692b",
+      "reference": "2026-08-15T12:00:00Z",
+      "available_hours": 72,
+      "concentration_available": true,
+      "source_state": "ok",
+      "status": "partial",
+      "code_sha": "501682910903d0dca9a95f5c54004f19131df270",
+      "wind_run": "2026-08-14T00:00:00Z",
+      "active_puffs": 1070,
+      "frames_sampled": [
+        0,
+        48,
+        72
+      ]
+    },
+    {
+      "case": "august-27-30",
+      "run": "1787832000-1371b857a67e",
+      "reference": "2026-08-27T12:00:00Z",
+      "available_hours": 72,
+      "concentration_available": true,
+      "source_state": "ok",
+      "status": "experimental",
+      "code_sha": "501682910903d0dca9a95f5c54004f19131df270",
+      "wind_run": "2026-08-26T00:00:00Z",
+      "active_puffs": 104,
+      "frames_sampled": [
+        0,
+        48,
+        72
+      ]
+    },
+    {
+      "case": "august31-september3",
+      "run": "1788177600-46b531934abf",
+      "reference": "2026-08-31T12:00:00Z",
+      "available_hours": 72,
+      "concentration_available": true,
+      "source_state": "ok",
+      "status": "experimental",
+      "code_sha": "501682910903d0dca9a95f5c54004f19131df270",
+      "wind_run": "2026-08-30T00:00:00Z",
+      "active_puffs": 629,
+      "frames_sampled": [
+        0,
+        48,
+        72
+      ]
+    },
+    {
+      "case": "september-6-9",
+      "run": "1788696000-83214b9ab6e3",
+      "reference": "2026-09-06T12:00:00Z",
+      "available_hours": 72,
+      "concentration_available": true,
+      "source_state": "ok",
+      "status": "experimental",
+      "code_sha": "501682910903d0dca9a95f5c54004f19131df270",
+      "wind_run": "2026-09-05T00:00:00Z",
+      "active_puffs": 105,
+      "frames_sampled": [
+        0,
+        48,
+        72
+      ]
+    }
+  ],
+  "historical_vectors_match_Git": true,
+  "full_local_all_frame_audit": "docs/phase2c-data-audit.json"
+}

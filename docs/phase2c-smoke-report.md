@@ -29,3 +29,19 @@
 รอบทดสอบปัจจุบันจริงจากNOMADS (ไม่มีไฟรับเข้าและsource partial) ให้72ชั่วโมง: cold141.02วินาที warm4.35วินาที โดยcheckpointเหมือนเดิม ไม่ถือเป็นหลักฐานความแม่นยำหรือการรับรองเวลาสำเร็จทุกครั้ง รายละเอียดเวลาของRust, Python, downloaded bytes และRSSอยู่ในbenchmark โดยแยกเวลาnetwork/setup/deploymentออกจากcomputeอย่างชัดเจน
 
 สำรองเว็บไซต์ก่อนPhase2Cและสถานะเครื่องคำนวณไว้บนสองbranchใน [คู่มือกู้คืน](SMOKE_OPERATIONS.md) และเก็บผลPhase2Bเดิมแต่ละเหตุการณ์ไว้ครบ
+
+## เผยแพร่และตรวจบนเว็บไซต์จริง
+
+รวม [PR #5](https://github.com/Rachane16/kuan-kreng-monitoring-platform/pull/5) เข้า main ด้วย merge commit `1d0f2784438c40288f3a09afbc22f7342f958413` หลัง [CI รุ่นสุดท้าย](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46582074273) ผ่านทั้ง Windows/Linux (147 tests ต่อระบบ พร้อม20กรณีข้อมูลจริง:19ผ่านและH500ถูกปฏิเสธอย่างปลอดภัย)
+
+[เปิดผล8กันยายน เวลา19:00น.](https://rachane16.github.io/kuan-kreng-monitoring-platform/?smoke_case=september-6-9&smoke_at=2026-09-08T12%3A00%3A00Z#smoke) — ชั้นพื้น2เมตรเปิดได้จริง สลับkg/km²ได้ popupเป็นช่วง37.5–75µg/m³ ไม่อ้างเป็นค่าตรวจวัดจุด ตรวจหน้าภาพรวม โทรศัพท์390×844 โหมดสว่าง/มืด และตัวเลือกเวลา24/48/72ชั่วโมงแล้ว ไม่มีconsole errorที่พบ
+
+[เผยแพร่ smoke รอบแรก](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46583022152), [เผยแพร่ platform](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46583022153), และ [ทดสอบเริ่มต่อบนproduction](https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46583652406) สำเร็จทั้งหมด ยืนยันv3→v4ของโหมดแนวราบและstateQuasi3Dแยกกัน รันซ้ำในชั่วโมงเดิมแล้วcheckpointQuasi3Dเหมือนเดิม (`85aaf1af621aa06bc066b7e9552a5ab6366df3d5565b7a6a79c721e5ce18e644`) สถานการณ์ปัจจุบันมีsource partialและไม่มีpuff จึงไม่ตีความเป็นอากาศสะอาด
+
+ตรวจHTTPของmanifestและvector0/48/72hทุกเหตุการณ์ (current0/24/72h) และเทียบchecksumข้อมูลย้อนหลังกับGit ผลตรวจ365เฟรมเต็มอยู่ในdata audit เอกสารรายงานและการลดartifactเป็นการเก็บหลักฐานหลังเผยแพร่ ไม่เปลี่ยนสมการหรือผลวิทยาศาสตร์
+
+เก็บผลPhase2BเดิมและQuasi3Dล่าสุดไว้บนPages ขนาดเว็บก่อนlive update440,956,237bytes ลดartifactสำเนาชั่วคราวที่สร้างในงานนี้3,438,736,617bytesหลังเก็บข้อมูลและbenchmarkในGitแล้ว รายละเอียดขีดจำกัดยังใช้ตามGitHub ไม่มีการสร้างบริการCloudแบบเสียเงินเพิ่ม
+
+![หน้าติดตามควันบนproduction](previews/phase2c-production-desktop.jpg)
+
+![โทรศัพท์](previews/phase2c-production-mobile.jpg)

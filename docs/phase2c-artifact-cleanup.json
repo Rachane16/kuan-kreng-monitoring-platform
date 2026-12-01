@@ -1,0 +1,115 @@
+{
+  "at_utc": "2026-12-01T05:27:19.164221+00:00",
+  "task_generated_redundant_artifacts_removed": [
+    {
+      "run": 46568202272,
+      "id": 15449367266,
+      "name": "smoke-preview-Windows",
+      "bytes": 150171571
+    },
+    {
+      "run": 46568202272,
+      "id": 15447944507,
+      "name": "smoke-preview-Linux",
+      "bytes": 149510489
+    },
+    {
+      "run": 46571003921,
+      "id": 15450786543,
+      "name": "smoke-preview-Windows",
+      "bytes": 150175045
+    },
+    {
+      "run": 46571003921,
+      "id": 15450107710,
+      "name": "smoke-preview-Linux",
+      "bytes": 149511952
+    },
+    {
+      "run": 46577307446,
+      "id": 15454165266,
+      "name": "smoke-preview-Linux",
+      "bytes": 438398624
+    },
+    {
+      "run": 46577307446,
+      "id": 15453482904,
+      "name": "smoke-preview-Windows",
+      "bytes": 439061717
+    },
+    {
+      "run": 46582074273,
+      "id": 15456200495,
+      "name": "smoke-preview-Windows",
+      "bytes": 431715974
+    },
+    {
+      "run": 46582074273,
+      "id": 15454809876,
+      "name": "smoke-preview-Linux",
+      "bytes": 431052884
+    },
+    {
+      "run": 46568201449,
+      "id": 15450210875,
+      "name": "smoke-history-august-13-16",
+      "bytes": 102228415
+    },
+    {
+      "run": 46568201449,
+      "id": 15449811462,
+      "name": "smoke-history-august-15-18",
+      "bytes": 95462667
+    },
+    {
+      "run": 46568201449,
+      "id": 15449667605,
+      "name": "smoke-history-september-6-9",
+      "bytes": 100095938
+    },
+    {
+      "run": 46568201449,
+      "id": 15449054443,
+      "name": "smoke-history-august31-september3",
+      "bytes": 78416967
+    },
+    {
+      "run": 46568201449,
+      "id": 15448079653,
+      "name": "smoke-history-august-27-30",
+      "bytes": 53999102
+    },
+    {
+      "run": 46577334169,
+      "id": 15453812922,
+      "name": "smoke-history-september-6-9",
+      "bytes": 155880452
+    },
+    {
+      "run": 46577334169,
+      "id": 15453382115,
+      "name": "smoke-history-august-27-30",
+      "bytes": 79906834
+    },
+    {
+      "run": 46577334169,
+      "id": 15453158269,
+      "name": "smoke-history-august31-september3",
+      "bytes": 120100916
+    },
+    {
+      "run": 46577334169,
+      "id": 15453074715,
+      "name": "smoke-history-august-13-16",
+      "bytes": 162084386
+    },
+    {
+      "run": 46577334169,
+      "id": 15453034072,
+      "name": "smoke-history-august-15-18",
+      "bytes": 150962684
+    }
+  ],
+  "bytes_released": 3438736617,
+  "preserved": "Source/data in Git; original backups; benchmark JSON in docs and science artifacts; no published Pages or runtime state removed"
+}

@@ -24,13 +24,13 @@
       "meteorological_variables": 2,
       "raster_cells": 304993,
       "rust_measurement": {
-        "engine_elapsed_seconds": 0.3559900000000198,
-        "peak_rss_bytes": 38453248,
+        "engine_elapsed_seconds": 0.25380400000000236,
+        "peak_rss_bytes": 27394048,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 3.826105699999971,
-      "total_pipeline_seconds": 4.599848199999997,
+      "python_postprocessing_seconds": 2.8678146999999967,
+      "total_pipeline_seconds": 3.459594700000025,
       "gzip_bytes": {
         "concentration_path": 129,
         "mass_loading_path": 118232,
@@ -135,13 +135,13 @@
       "meteorological_variables": 19,
       "raster_cells": 304993,
       "rust_measurement": {
-        "engine_elapsed_seconds": 0.7079867999999578,
-        "peak_rss_bytes": 148692992,
+        "engine_elapsed_seconds": 0.6081309000000488,
+        "peak_rss_bytes": 148828160,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 4.83151730000003,
-      "total_pipeline_seconds": 8.114410700000008,
+      "python_postprocessing_seconds": 3.6577881000000048,
+      "total_pipeline_seconds": 6.379235600000015,
       "gzip_bytes": {
         "concentration_path": 93544,
         "mass_loading_path": 206198,
@@ -280,13 +280,13 @@
       "meteorological_variables": 19,
       "raster_cells": 304993,
       "rust_measurement": {
-        "engine_elapsed_seconds": 0.7078356000000099,
-        "peak_rss_bytes": 140771328,
+        "engine_elapsed_seconds": 0.5555235000000494,
+        "peak_rss_bytes": 140599296,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 4.875799799999982,
-      "total_pipeline_seconds": 7.759119299999952,
+      "python_postprocessing_seconds": 3.6724854999999934,
+      "total_pipeline_seconds": 6.531021199999998,
       "gzip_bytes": {
         "concentration_path": 45865,
         "mass_loading_path": 118232,
@@ -425,13 +425,13 @@
       "meteorological_variables": 19,
       "raster_cells": 304993,
       "rust_measurement": {
-        "engine_elapsed_seconds": 0.7092793999999571,
-        "peak_rss_bytes": 147623936,
+        "engine_elapsed_seconds": 0.555633700000044,
+        "peak_rss_bytes": 140558336,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 4.844199500000002,
-      "total_pipeline_seconds": 7.724214399999994,
+      "python_postprocessing_seconds": 3.649891500000024,
+      "total_pipeline_seconds": 6.067030100000011,
       "gzip_bytes": {
         "concentration_path": 41124,
         "mass_loading_path": 118232,
@@ -570,13 +570,13 @@
       "meteorological_variables": 19,
       "raster_cells": 304993,
       "rust_measurement": {
-        "engine_elapsed_seconds": 0.7080381000000102,
-        "peak_rss_bytes": 149532672,
+        "engine_elapsed_seconds": 0.6063014000000067,
+        "peak_rss_bytes": 140419072,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 4.012623400000052,
-      "total_pipeline_seconds": 6.918982900000003,
+      "python_postprocessing_seconds": 3.0069005999999945,
+      "total_pipeline_seconds": 5.398410500000011,
       "gzip_bytes": {
         "concentration_path": 9231,
         "mass_loading_path": 118232,
@@ -715,13 +715,13 @@
       "meteorological_variables": 19,
       "raster_cells": 304993,
       "rust_measurement": {
-        "engine_elapsed_seconds": 0.7082097999999633,
-        "peak_rss_bytes": 147636224,
+        "engine_elapsed_seconds": 0.6061986999999931,
+        "peak_rss_bytes": 147763200,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 6.206716099999994,
-      "total_pipeline_seconds": 9.11314920000001,
+      "python_postprocessing_seconds": 4.665349700000036,
+      "total_pipeline_seconds": 7.049327000000005,
       "gzip_bytes": {
         "concentration_path": 88588,
         "mass_loading_path": 118232,
@@ -860,13 +860,13 @@
       "meteorological_variables": 19,
       "raster_cells": 304993,
       "rust_measurement": {
-        "engine_elapsed_seconds": 0.7080867000000239,
-        "peak_rss_bytes": 141144064,
+        "engine_elapsed_seconds": 0.6071054999999888,
+        "peak_rss_bytes": 151334912,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 4.3707493,
-      "total_pipeline_seconds": 7.356876800000009,
+      "python_postprocessing_seconds": 3.2828960999999595,
+      "total_pipeline_seconds": 5.650930800000026,
       "gzip_bytes": {
         "concentration_path": 22734,
         "mass_loading_path": 118232,
@@ -1005,13 +1005,13 @@
       "meteorological_variables": 19,
       "raster_cells": 311040,
       "rust_measurement": {
-        "engine_elapsed_seconds": 2.6726342000000045,
-        "peak_rss_bytes": 147918848,
+        "engine_elapsed_seconds": 1.8643126000000052,
+        "peak_rss_bytes": 140943360,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 5.091624799999977,
-      "total_pipeline_seconds": 9.974405900000022,
+      "python_postprocessing_seconds": 3.825364700000023,
+      "total_pipeline_seconds": 7.4776421000000255,
       "gzip_bytes": {
         "concentration_path": 47751,
         "mass_loading_path": 121458,
@@ -1175,13 +1175,13 @@
       "meteorological_variables": 19,
       "raster_cells": 304993,
       "rust_measurement": {
-        "engine_elapsed_seconds": 0.7079410000000053,
-        "peak_rss_bytes": 148033536,
+        "engine_elapsed_seconds": 0.6066851999999585,
+        "peak_rss_bytes": 141053952,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 4.553048900000022,
-      "total_pipeline_seconds": 7.4584888999999635,
+      "python_postprocessing_seconds": 3.426488699999993,
+      "total_pipeline_seconds": 5.79455820000004,
       "gzip_bytes": {
         "concentration_path": 42053,
         "mass_loading_path": 110851,
@@ -1320,13 +1320,13 @@
       "meteorological_variables": 19,
       "raster_cells": 304993,
       "rust_measurement": {
-        "engine_elapsed_seconds": 0.8619178999999804,
-        "peak_rss_bytes": 144515072,
+        "engine_elapsed_seconds": 0.6572386000000279,
+        "peak_rss_bytes": 139075584,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 3.6662215999999717,
-      "total_pipeline_seconds": 6.750121399999955,
+      "python_postprocessing_seconds": 2.7985557000000085,
+      "total_pipeline_seconds": 5.273361399999999,
       "gzip_bytes": {
         "concentration_path": 36818,
         "mass_loading_path": 95105,
@@ -1465,13 +1465,13 @@
       "meteorological_variables": 19,
       "raster_cells": 304993,
       "rust_measurement": {
-        "engine_elapsed_seconds": 0.8100195999999755,
-        "peak_rss_bytes": 160706560,
+        "engine_elapsed_seconds": 0.6572057999999856,
+        "peak_rss_bytes": 150507520,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 3.3364826000000107,
-      "total_pipeline_seconds": 6.385178099999962,
+      "python_postprocessing_seconds": 2.5325023999999985,
+      "total_pipeline_seconds": 4.940447800000015,
       "gzip_bytes": {
         "concentration_path": 34589,
         "mass_loading_path": 87901,
@@ -1610,13 +1610,13 @@
       "meteorological_variables": 19,
       "raster_cells": 298655,
       "rust_measurement": {
-        "engine_elapsed_seconds": 0.7088032999999996,
-        "peak_rss_bytes": 141017088,
+        "engine_elapsed_seconds": 0.5570944000000395,
+        "peak_rss_bytes": 141250560,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 7.3218758000000435,
-      "total_pipeline_seconds": 10.171474399999965,
+      "python_postprocessing_seconds": 5.474738400000035,
+      "total_pipeline_seconds": 7.72975439999999,
       "gzip_bytes": {
         "concentration_path": 73705,
         "mass_loading_path": 154582,
@@ -1755,13 +1755,13 @@
       "meteorological_variables": 19,
       "raster_cells": 325085,
       "rust_measurement": {
-        "engine_elapsed_seconds": 0.7073615000000473,
-        "peak_rss_bytes": 140652544,
+        "engine_elapsed_seconds": 0.6060433000000103,
+        "peak_rss_bytes": 140910592,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 2.1494418999999994,
-      "total_pipeline_seconds": 5.273345099999972,
+      "python_postprocessing_seconds": 1.6372047000000407,
+      "total_pipeline_seconds": 4.298017200000004,
       "gzip_bytes": {
         "concentration_path": 22710,
         "mass_loading_path": 59345,
@@ -1900,13 +1900,13 @@
       "meteorological_variables": 19,
       "raster_cells": 77330,
       "rust_measurement": {
-        "engine_elapsed_seconds": 0.6074542999999721,
-        "peak_rss_bytes": 135417856,
+        "engine_elapsed_seconds": 0.5060050999999817,
+        "peak_rss_bytes": 132014080,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 3.2258969000000093,
-      "total_pipeline_seconds": 5.684184200000004,
+      "python_postprocessing_seconds": 2.4699355999999852,
+      "total_pipeline_seconds": 4.679728900000043,
       "gzip_bytes": {
         "concentration_path": 23000,
         "mass_loading_path": 83774,
@@ -2045,13 +2045,13 @@
       "meteorological_variables": 19,
       "raster_cells": 77330,
       "rust_measurement": {
-        "engine_elapsed_seconds": 0.6079890000000319,
-        "peak_rss_bytes": 135331840,
+        "engine_elapsed_seconds": 0.5059623000000215,
+        "peak_rss_bytes": 132980736,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 3.186431299999981,
-      "total_pipeline_seconds": 5.654012899999998,
+      "python_postprocessing_seconds": 2.4398901999999794,
+      "total_pipeline_seconds": 4.495948499999997,
       "gzip_bytes": {
         "concentration_path": 22998,
         "mass_loading_path": 83774,
@@ -2190,13 +2190,13 @@
       "meteorological_variables": 19,
       "raster_cells": 300638,
       "rust_measurement": {
-        "engine_elapsed_seconds": 0.7132812000000399,
-        "peak_rss_bytes": 149745664,
+        "engine_elapsed_seconds": 0.6066824000000111,
+        "peak_rss_bytes": 140316672,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 4.9357992000000195,
-      "total_pipeline_seconds": 7.7635192999999845,
+      "python_postprocessing_seconds": 3.712872300000015,
+      "total_pipeline_seconds": 6.037226400000009,
       "gzip_bytes": {
         "concentration_path": 45656,
         "mass_loading_path": 118805,
@@ -2336,13 +2336,13 @@
       "meteorological_variables": 19,
       "raster_cells": 305370,
       "rust_measurement": {
-        "engine_elapsed_seconds": 2.06773979999997,
-        "peak_rss_bytes": 148758528,
+        "engine_elapsed_seconds": 1.5626291999999466,
+        "peak_rss_bytes": 149848064,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 4.943379600000014,
-      "total_pipeline_seconds": 9.218009300000006,
+      "python_postprocessing_seconds": 3.724663899999996,
+      "total_pipeline_seconds": 7.018320500000016,
       "gzip_bytes": {
         "concentration_path": 45333,
         "mass_loading_path": 118283,
@@ -2481,13 +2481,13 @@
       "meteorological_variables": 19,
       "raster_cells": 304993,
       "rust_measurement": {
-        "engine_elapsed_seconds": 4.855870299999992,
-        "peak_rss_bytes": 191381504,
+        "engine_elapsed_seconds": 4.1907545000000255,
+        "peak_rss_bytes": 189767680,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 123.601382,
-      "total_pipeline_seconds": 142.87985299999997,
+      "python_postprocessing_seconds": 94.18185060000002,
+      "total_pipeline_seconds": 110.47564930000004,
       "gzip_bytes": {
         "concentration_path": 1566674,
         "mass_loading_path": 2864144,
@@ -2626,13 +2626,13 @@
       "meteorological_variables": 19,
       "raster_cells": 47060,
       "rust_measurement": {
-        "engine_elapsed_seconds": 2.4235870999999634,
-        "peak_rss_bytes": 178176000,
+        "engine_elapsed_seconds": 2.3216942000000245,
+        "peak_rss_bytes": 173199360,
         "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
         "exit_code": 0
       },
-      "python_postprocessing_seconds": 24.8363286,
-      "total_pipeline_seconds": 36.7626054000001,
+      "python_postprocessing_seconds": 19.032966300000055,
+      "total_pipeline_seconds": 29.511711700000035,
       "gzip_bytes": {
         "concentration_path": 343835,
         "mass_loading_path": 1181596,

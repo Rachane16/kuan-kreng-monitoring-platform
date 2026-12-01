@@ -1,13 +1,13 @@
 {
   "phase": "2C",
-  "updated_at_utc": "2026-12-01T05:19:03.130517+00:00",
+  "updated_at_utc": "2026-12-01T06:18:11.205167+00:00",
   "implementation_sha": "501682910903d0dca9a95f5c54004f19131df270",
   "current_checkout_sha": "9129911e80a3b87b0990dd7dd99bb4a0297f3e4e",
   "mock": false,
-  "release_status": "verified_development_pending_production",
+  "release_status": "published_verified_experimental_with_explicit_scientific_limits",
   "ci": {
-    "run": 46577307446,
-    "url": "https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46577307446",
+    "run": 46582074273,
+    "url": "https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46582074273",
     "linux": "success",
     "windows": "success",
     "tests_per_os": {
@@ -17,8 +17,8 @@
       "total": 147
     },
     "artifact_sha256": {
-      "windows": "b7a1dcb1573f60c1eab30dbc61d231c132e0d25bd2108f371b731e2d51e7e5c5",
-      "linux": "5863d107dc0e7eb56b50cc91fbf2fdf17134f1efdd055845508cd99fc9010340"
+      "windows": "ca8c9c023cd01548077df3535f1611787a4c697fe7140d55a7e18e4d85d1ece5",
+      "linux": "f38f944898a344002ef95fca0d2cbdf4e53d8e8fb60ac3db914ae090d496120d"
     }
   },
   "historical_rebuild_run": 46577334169,
@@ -308,13 +308,13 @@
           "meteorological_variables": 19,
           "raster_cells": 304993,
           "rust_measurement": {
-            "engine_elapsed_seconds": 0.5023898270000018,
-            "peak_rss_bytes": 137535488,
+            "engine_elapsed_seconds": 0.5527969129999803,
+            "peak_rss_bytes": 135856128,
             "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
             "exit_code": 0
           },
-          "python_postprocessing_seconds": 2.4643203349999965,
-          "total_pipeline_seconds": 4.4382933350000116,
+          "python_postprocessing_seconds": 3.2385818500000028,
+          "total_pipeline_seconds": 5.734350812000002,
           "gzip_bytes": {
             "concentration_path": 93569,
             "mass_loading_path": 206213,
@@ -453,13 +453,13 @@
           "meteorological_variables": 19,
           "raster_cells": 304993,
           "rust_measurement": {
-            "engine_elapsed_seconds": 2.2626716380000005,
-            "peak_rss_bytes": 189427712,
+            "engine_elapsed_seconds": 2.9151127339999903,
+            "peak_rss_bytes": 192630784,
             "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
             "exit_code": 0
           },
-          "python_postprocessing_seconds": 63.45909115200001,
-          "total_pipeline_seconds": 74.96877863100002,
+          "python_postprocessing_seconds": 83.369496008,
+          "total_pipeline_seconds": 98.31781779100004,
           "gzip_bytes": {
             "concentration_path": 1566691,
             "mass_loading_path": 2864142,
@@ -598,13 +598,13 @@
           "meteorological_variables": 19,
           "raster_cells": 47060,
           "rust_measurement": {
-            "engine_elapsed_seconds": 1.0050133489999666,
-            "peak_rss_bytes": 168935424,
+            "engine_elapsed_seconds": 1.3069092409999712,
+            "peak_rss_bytes": 168775680,
             "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
             "exit_code": 0
           },
-          "python_postprocessing_seconds": 12.36979461300001,
-          "total_pipeline_seconds": 19.150690057999952,
+          "python_postprocessing_seconds": 16.559899427000005,
+          "total_pipeline_seconds": 25.512460378000014,
           "gzip_bytes": {
             "concentration_path": 343864,
             "mass_loading_path": 1181583,
@@ -755,13 +755,13 @@
           "meteorological_variables": 19,
           "raster_cells": 304993,
           "rust_measurement": {
-            "engine_elapsed_seconds": 0.7079867999999578,
-            "peak_rss_bytes": 148692992,
+            "engine_elapsed_seconds": 0.6081309000000488,
+            "peak_rss_bytes": 148828160,
             "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
             "exit_code": 0
           },
-          "python_postprocessing_seconds": 4.83151730000003,
-          "total_pipeline_seconds": 8.114410700000008,
+          "python_postprocessing_seconds": 3.6577881000000048,
+          "total_pipeline_seconds": 6.379235600000015,
           "gzip_bytes": {
             "concentration_path": 93544,
             "mass_loading_path": 206198,
@@ -900,13 +900,13 @@
           "meteorological_variables": 19,
           "raster_cells": 304993,
           "rust_measurement": {
-            "engine_elapsed_seconds": 4.855870299999992,
-            "peak_rss_bytes": 191381504,
+            "engine_elapsed_seconds": 4.1907545000000255,
+            "peak_rss_bytes": 189767680,
             "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
             "exit_code": 0
           },
-          "python_postprocessing_seconds": 123.601382,
-          "total_pipeline_seconds": 142.87985299999997,
+          "python_postprocessing_seconds": 94.18185060000002,
+          "total_pipeline_seconds": 110.47564930000004,
           "gzip_bytes": {
             "concentration_path": 1566674,
             "mass_loading_path": 2864144,
@@ -1045,13 +1045,13 @@
           "meteorological_variables": 19,
           "raster_cells": 47060,
           "rust_measurement": {
-            "engine_elapsed_seconds": 2.4235870999999634,
-            "peak_rss_bytes": 178176000,
+            "engine_elapsed_seconds": 2.3216942000000245,
+            "peak_rss_bytes": 173199360,
             "measurement": "psutil sampled process RSS every 50ms; excludes Python postprocessing",
             "exit_code": 0
           },
-          "python_postprocessing_seconds": 24.8363286,
-          "total_pipeline_seconds": 36.7626054000001,
+          "python_postprocessing_seconds": 19.032966300000055,
+          "total_pipeline_seconds": 29.511711700000035,
           "gzip_bytes": {
             "concentration_path": 343835,
             "mass_loading_path": 1181596,
@@ -1188,7 +1188,18 @@
     "popup_range": "15–25 ug/m3; not point observation; no AQI",
     "controlled_surface_HTTP503": "verified mass-loading fallback with explicit visible reason",
     "opacity_end_value": 100,
-    "mobile_390x844_no_horizontal_overflow": true
+    "mobile_390x844_no_horizontal_overflow": true,
+    "production_surface_default": true,
+    "production_current_72h": true,
+    "production_history_8sep_19thai": true,
+    "production_popup_range": "37.5–75 ug/m3 at2m, not point observation, H30/Kz1, original GFS run",
+    "production_layer_mutual_exclusion": true,
+    "production_time_24_48_72": true,
+    "production_overview_summary_and_layers": true,
+    "production_light_dark": true,
+    "production_mobile_no_horizontal_overflow": true,
+    "production_console_errors": [],
+    "initial_loading_observation": "Intermediate initial loading state observed before async data completed; final historical/current views and lazy vectors verified successfully"
   },
   "station_validation": {
     "pairing_csv": "phase2c-station-pairing.csv",
@@ -1202,5 +1213,555 @@
     "standard_GitHub_public_runners": true,
     "artifact_retention_science_days": 1,
     "limits_not_unlimited": true
-  }
+  },
+  "pull_request": "https://github.com/Rachane16/kuan-kreng-monitoring-platform/pull/5",
+  "merge_sha": "1d0f2784438c40288f3a09afbc22f7342f958413",
+  "tested_release_head": "866d0405b874023b358dec5977851dc71b9d09ff",
+  "main_snapshot_at_verification": "e63ecd893a20e06f2b53984f35f692af8c281306",
+  "deployment_workflows": [
+    {
+      "id": 46583022152,
+      "name": "Advance verified smoke state",
+      "head_sha": "1d0f2784438c40288f3a09afbc22f7342f958413",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46583022152"
+    },
+    {
+      "id": 46583022153,
+      "name": "Sync sources and publish platform",
+      "head_sha": "1d0f2784438c40288f3a09afbc22f7342f958413",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46583022153"
+    },
+    {
+      "id": 46583652406,
+      "name": "Advance verified smoke state",
+      "head_sha": "088191a6fe58bcd7a0a3d21a00877e1051ae3646",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/Rachane16/kuan-kreng-monitoring-platform/actions/runs/46583652406"
+    }
+  ],
+  "github_pages_deployments": [
+    {
+      "id": 8187198422,
+      "sha": "1d0f2784438c40288f3a09afbc22f7342f958413",
+      "state": "success",
+      "environment_url": "https://rachane16.github.io/kuan-kreng-monitoring-platform/",
+      "created_at": "2026-12-01T05:29:49Z"
+    },
+    {
+      "id": 8184412183,
+      "sha": "1bcae9c9de70b51773e4193ee6ca5388c2cb17f7",
+      "state": "inactive",
+      "environment_url": "",
+      "created_at": "2026-12-01T02:29:53Z"
+    },
+    {
+      "id": 8182428582,
+      "sha": "163ace6ffa31dec1360d01da7cddadacaed7359c",
+      "state": "inactive",
+      "environment_url": "",
+      "created_at": "2026-12-01T00:31:02Z"
+    }
+  ],
+  "production_http": {
+    "verified_at_utc": "2026-12-01T05:32:01.161053+00:00",
+    "url": "https://rachane16.github.io/kuan-kreng-monitoring-platform/",
+    "smoke_script_sha256": "6b20259e6cfb112faf1d90450a897d0b13bece75bd922500b1f147f43dd23e59",
+    "manifest_and_vector_HTTP_checks": [
+      {
+        "case": "live",
+        "run": "1796101200-46bbe57a67a2",
+        "reference": "2026-12-01T05:00:00Z",
+        "available_hours": 72,
+        "concentration_available": true,
+        "source_state": "partial",
+        "status": "partial",
+        "code_sha": "1d0f2784438c40288f3a09afbc22f7342f958413",
+        "wind_run": "2026-11-30T18:00:00Z",
+        "active_puffs": 0,
+        "frames_sampled": [
+          0,
+          24,
+          72
+        ]
+      },
+      {
+        "case": "august-13-16",
+        "run": "1786622400-3babc379779c",
+        "reference": "2026-08-13T12:00:00Z",
+        "available_hours": 72,
+        "concentration_available": true,
+        "source_state": "partial",
+        "status": "partial",
+        "code_sha": "501682910903d0dca9a95f5c54004f19131df270",
+        "wind_run": "2026-08-12T00:00:00Z",
+        "active_puffs": 260,
+        "frames_sampled": [
+          0,
+          48,
+          72
+        ]
+      },
+      {
+        "case": "august-15-18",
+        "run": "1786795200-b6123990692b",
+        "reference": "2026-08-15T12:00:00Z",
+        "available_hours": 72,
+        "concentration_available": true,
+        "source_state": "ok",
+        "status": "partial",
+        "code_sha": "501682910903d0dca9a95f5c54004f19131df270",
+        "wind_run": "2026-08-14T00:00:00Z",
+        "active_puffs": 1070,
+        "frames_sampled": [
+          0,
+          48,
+          72
+        ]
+      },
+      {
+        "case": "august-27-30",
+        "run": "1787832000-1371b857a67e",
+        "reference": "2026-08-27T12:00:00Z",
+        "available_hours": 72,
+        "concentration_available": true,
+        "source_state": "ok",
+        "status": "experimental",
+        "code_sha": "501682910903d0dca9a95f5c54004f19131df270",
+        "wind_run": "2026-08-26T00:00:00Z",
+        "active_puffs": 104,
+        "frames_sampled": [
+          0,
+          48,
+          72
+        ]
+      },
+      {
+        "case": "august31-september3",
+        "run": "1788177600-46b531934abf",
+        "reference": "2026-08-31T12:00:00Z",
+        "available_hours": 72,
+        "concentration_available": true,
+        "source_state": "ok",
+        "status": "experimental",
+        "code_sha": "501682910903d0dca9a95f5c54004f19131df270",
+        "wind_run": "2026-08-30T00:00:00Z",
+        "active_puffs": 629,
+        "frames_sampled": [
+          0,
+          48,
+          72
+        ]
+      },
+      {
+        "case": "september-6-9",
+        "run": "1788696000-83214b9ab6e3",
+        "reference": "2026-09-06T12:00:00Z",
+        "available_hours": 72,
+        "concentration_available": true,
+        "source_state": "ok",
+        "status": "experimental",
+        "code_sha": "501682910903d0dca9a95f5c54004f19131df270",
+        "wind_run": "2026-09-05T00:00:00Z",
+        "active_puffs": 105,
+        "frames_sampled": [
+          0,
+          48,
+          72
+        ]
+      }
+    ],
+    "historical_vectors_match_Git": true,
+    "full_local_all_frame_audit": "docs/phase2c-data-audit.json"
+  },
+  "production_state": {
+    "verified_at_utc": "2026-12-01T06:04:48.270251+00:00",
+    "before_v3_backup": {
+      "config": "surface-rk2-v3;sealed-idle-ledger;dt300;release600;uniform86400;no-deposition;gaussian-cell-mean-v1",
+      "dispersion": {
+        "cutoff_sigma": 4.0,
+        "grid_m": 1000.0,
+        "kx_m2_s": 25.0,
+        "ky_m2_s": 25.0,
+        "mode": "horizontal_gaussian_puff",
+        "source_width_m": 1000.0
+      },
+      "mock": false,
+      "schema_version": 3,
+      "sha256": "b83da7aba04c13a266868991106793ee3beed5816fc57076bb7d8e06c4649944",
+      "time": 1796083200
+    },
+    "horizontal": {
+      "active_puffs": 0,
+      "config": "quasi3d-rk2-v4;sealed-idle-ledger;dt300;release600;uniform86400;gaussian-cell-mean-v1;vertical-variance-history",
+      "dispersion": {
+        "cutoff_sigma": 4.0,
+        "grid_m": 1000.0,
+        "integration_dt_seconds": 300,
+        "kx_m2_s": 25.0,
+        "ky_m2_s": 25.0,
+        "mode": "horizontal_gaussian_puff",
+        "source_width_m": 1000.0,
+        "vertical": null
+      },
+      "mock": false,
+      "replay_required_from_utc": 1796101200,
+      "schema_version": 4,
+      "sha256": "0adf23bbe050c87b9d555138afb7112fe48e87fea0246bf9c2ec447a95111d73",
+      "time": 1796101200
+    },
+    "quasi3d": {
+      "active_puffs": 0,
+      "config": "quasi3d-rk2-v4;sealed-idle-ledger;dt300;release600;uniform86400;gaussian-cell-mean-v1;vertical-variance-history",
+      "dispersion": {
+        "cutoff_sigma": 4.0,
+        "grid_m": 1000.0,
+        "integration_dt_seconds": 300,
+        "kx_m2_s": 25.0,
+        "ky_m2_s": 25.0,
+        "mode": "quasi_3d_gaussian_puff",
+        "source_width_m": 1000.0,
+        "vertical": {
+          "boundary": "ground_reflection",
+          "declaration": "experimental_sensitivity_not_calibrated",
+          "dry_velocity_m_s": 0.0,
+          "initial_sigma_z_m": 10.0,
+          "injection_height_agl_m": 30.0,
+          "kz_m2_s": 1.0,
+          "receptor_height_agl_m": 2.0,
+          "scenario_id": "unallocated_grid_reference_H30_Kz1",
+          "transport": "surface_wind_transport",
+          "wet_enabled": false
+        }
+      },
+      "mock": false,
+      "replay_required_from_utc": 1796101200,
+      "schema_version": 4,
+      "sha256": "85aaf1af621aa06bc066b7e9552a5ab6366df3d5565b7a6a79c721e5ce18e644",
+      "time": 1796101200
+    },
+    "horizontal_last_success": {
+      "run_id": "1796101200-cf150a9e48da",
+      "reference_time_utc": "2026-12-01T05:00:00Z",
+      "frames": 67,
+      "status": "partial",
+      "elapsed_seconds": 0.5971317580000033,
+      "checkpoint_sha256": "0adf23bbe050c87b9d555138afb7112fe48e87fea0246bf9c2ec447a95111d73",
+      "public_bytes": 428302301,
+      "durable_bytes": 3968400,
+      "mass_balance": {
+        "airborne_kg": -0.0,
+        "deposited_kg": -0.0,
+        "dry_deposited_kg": -0.0,
+        "exported_kg": 0.0,
+        "pending_kg": 0.0,
+        "pruned_kg": 0.0,
+        "released_kg": -0.0,
+        "residual_kg": 0.0,
+        "scenario_mass_kg": -0.0,
+        "unresolved_kg": -0.0,
+        "wet_removed_kg": -0.0
+      }
+    },
+    "quasi3d_last_success": {
+      "run_id": "1796101200-6d994db1a32a",
+      "reference_time_utc": "2026-12-01T05:00:00Z",
+      "frames": 73,
+      "status": "partial",
+      "elapsed_seconds": 5.25885485900001,
+      "checkpoint_sha256": "85aaf1af621aa06bc066b7e9552a5ab6366df3d5565b7a6a79c721e5ce18e644",
+      "public_bytes": 429220480,
+      "durable_bytes": 3779256,
+      "mass_balance": {
+        "airborne_kg": -0.0,
+        "deposited_kg": -0.0,
+        "dry_deposited_kg": -0.0,
+        "exported_kg": 0.0,
+        "pending_kg": 0.0,
+        "pruned_kg": 0.0,
+        "released_kg": -0.0,
+        "residual_kg": 0.0,
+        "scenario_mass_kg": -0.0,
+        "unresolved_kg": -0.0,
+        "wet_removed_kg": -0.0
+      }
+    },
+    "both_checkpoints_match_metadata": true,
+    "original_state_branch_preserved": true,
+    "previous_production_check": {
+      "verified_at_utc": "2026-12-01T05:31:29.959233+00:00",
+      "before_v3_backup": {
+        "config": "surface-rk2-v3;sealed-idle-ledger;dt300;release600;uniform86400;no-deposition;gaussian-cell-mean-v1",
+        "dispersion": {
+          "cutoff_sigma": 4.0,
+          "grid_m": 1000.0,
+          "kx_m2_s": 25.0,
+          "ky_m2_s": 25.0,
+          "mode": "horizontal_gaussian_puff",
+          "source_width_m": 1000.0
+        },
+        "mock": false,
+        "schema_version": 3,
+        "sha256": "b83da7aba04c13a266868991106793ee3beed5816fc57076bb7d8e06c4649944",
+        "time": 1796083200
+      },
+      "horizontal": {
+        "active_puffs": 0,
+        "config": "quasi3d-rk2-v4;sealed-idle-ledger;dt300;release600;uniform86400;gaussian-cell-mean-v1;vertical-variance-history",
+        "dispersion": {
+          "cutoff_sigma": 4.0,
+          "grid_m": 1000.0,
+          "integration_dt_seconds": 300,
+          "kx_m2_s": 25.0,
+          "ky_m2_s": 25.0,
+          "mode": "horizontal_gaussian_puff",
+          "source_width_m": 1000.0,
+          "vertical": null
+        },
+        "mock": false,
+        "replay_required_from_utc": 1796101200,
+        "schema_version": 4,
+        "sha256": "0adf23bbe050c87b9d555138afb7112fe48e87fea0246bf9c2ec447a95111d73",
+        "time": 1796101200
+      },
+      "quasi3d": {
+        "active_puffs": 0,
+        "config": "quasi3d-rk2-v4;sealed-idle-ledger;dt300;release600;uniform86400;gaussian-cell-mean-v1;vertical-variance-history",
+        "dispersion": {
+          "cutoff_sigma": 4.0,
+          "grid_m": 1000.0,
+          "integration_dt_seconds": 300,
+          "kx_m2_s": 25.0,
+          "ky_m2_s": 25.0,
+          "mode": "quasi_3d_gaussian_puff",
+          "source_width_m": 1000.0,
+          "vertical": {
+            "boundary": "ground_reflection",
+            "declaration": "experimental_sensitivity_not_calibrated",
+            "dry_velocity_m_s": 0.0,
+            "initial_sigma_z_m": 10.0,
+            "injection_height_agl_m": 30.0,
+            "kz_m2_s": 1.0,
+            "receptor_height_agl_m": 2.0,
+            "scenario_id": "unallocated_grid_reference_H30_Kz1",
+            "transport": "surface_wind_transport",
+            "wet_enabled": false
+          }
+        },
+        "mock": false,
+        "replay_required_from_utc": 1796101200,
+        "schema_version": 4,
+        "sha256": "85aaf1af621aa06bc066b7e9552a5ab6366df3d5565b7a6a79c721e5ce18e644",
+        "time": 1796101200
+      },
+      "horizontal_last_success": {
+        "run_id": "1796101200-f88f0a5cd4f9",
+        "reference_time_utc": "2026-12-01T05:00:00Z",
+        "frames": 67,
+        "status": "partial",
+        "elapsed_seconds": 0.49406684699999914,
+        "checkpoint_sha256": "0adf23bbe050c87b9d555138afb7112fe48e87fea0246bf9c2ec447a95111d73",
+        "public_bytes": 427476733,
+        "durable_bytes": 189096,
+        "mass_balance": {
+          "airborne_kg": -0.0,
+          "deposited_kg": -0.0,
+          "dry_deposited_kg": -0.0,
+          "exported_kg": 0.0,
+          "pending_kg": 0.0,
+          "pruned_kg": 0.0,
+          "released_kg": -0.0,
+          "residual_kg": 0.0,
+          "scenario_mass_kg": -0.0,
+          "unresolved_kg": -0.0,
+          "wet_removed_kg": -0.0
+        }
+      },
+      "quasi3d_last_success": {
+        "run_id": "1796101200-46bbe57a67a2",
+        "reference_time_utc": "2026-12-01T05:00:00Z",
+        "frames": 73,
+        "status": "partial",
+        "elapsed_seconds": 84.47322673000001,
+        "checkpoint_sha256": "85aaf1af621aa06bc066b7e9552a5ab6366df3d5565b7a6a79c721e5ce18e644",
+        "public_bytes": 428385344,
+        "durable_bytes": 3778738,
+        "mass_balance": {
+          "airborne_kg": -0.0,
+          "deposited_kg": -0.0,
+          "dry_deposited_kg": -0.0,
+          "exported_kg": 0.0,
+          "pending_kg": 0.0,
+          "pruned_kg": 0.0,
+          "released_kg": -0.0,
+          "residual_kg": 0.0,
+          "scenario_mass_kg": -0.0,
+          "unresolved_kg": -0.0,
+          "wet_removed_kg": -0.0
+        }
+      },
+      "both_checkpoints_match_metadata": true,
+      "original_state_branch_preserved": true
+    },
+    "same_hour_repeat_checkpoint_identical": true
+  },
+  "artifact_cleanup": {
+    "at_utc": "2026-12-01T05:27:19.164221+00:00",
+    "task_generated_redundant_artifacts_removed": [
+      {
+        "run": 46568202272,
+        "id": 15449367266,
+        "name": "smoke-preview-Windows",
+        "bytes": 150171571
+      },
+      {
+        "run": 46568202272,
+        "id": 15447944507,
+        "name": "smoke-preview-Linux",
+        "bytes": 149510489
+      },
+      {
+        "run": 46571003921,
+        "id": 15450786543,
+        "name": "smoke-preview-Windows",
+        "bytes": 150175045
+      },
+      {
+        "run": 46571003921,
+        "id": 15450107710,
+        "name": "smoke-preview-Linux",
+        "bytes": 149511952
+      },
+      {
+        "run": 46577307446,
+        "id": 15454165266,
+        "name": "smoke-preview-Linux",
+        "bytes": 438398624
+      },
+      {
+        "run": 46577307446,
+        "id": 15453482904,
+        "name": "smoke-preview-Windows",
+        "bytes": 439061717
+      },
+      {
+        "run": 46582074273,
+        "id": 15456200495,
+        "name": "smoke-preview-Windows",
+        "bytes": 431715974
+      },
+      {
+        "run": 46582074273,
+        "id": 15454809876,
+        "name": "smoke-preview-Linux",
+        "bytes": 431052884
+      },
+      {
+        "run": 46568201449,
+        "id": 15450210875,
+        "name": "smoke-history-august-13-16",
+        "bytes": 102228415
+      },
+      {
+        "run": 46568201449,
+        "id": 15449811462,
+        "name": "smoke-history-august-15-18",
+        "bytes": 95462667
+      },
+      {
+        "run": 46568201449,
+        "id": 15449667605,
+        "name": "smoke-history-september-6-9",
+        "bytes": 100095938
+      },
+      {
+        "run": 46568201449,
+        "id": 15449054443,
+        "name": "smoke-history-august31-september3",
+        "bytes": 78416967
+      },
+      {
+        "run": 46568201449,
+        "id": 15448079653,
+        "name": "smoke-history-august-27-30",
+        "bytes": 53999102
+      },
+      {
+        "run": 46577334169,
+        "id": 15453812922,
+        "name": "smoke-history-september-6-9",
+        "bytes": 155880452
+      },
+      {
+        "run": 46577334169,
+        "id": 15453382115,
+        "name": "smoke-history-august-27-30",
+        "bytes": 79906834
+      },
+      {
+        "run": 46577334169,
+        "id": 15453158269,
+        "name": "smoke-history-august31-september3",
+        "bytes": 120100916
+      },
+      {
+        "run": 46577334169,
+        "id": 15453074715,
+        "name": "smoke-history-august-13-16",
+        "bytes": 162084386
+      },
+      {
+        "run": 46577334169,
+        "id": 15453034072,
+        "name": "smoke-history-august-15-18",
+        "bytes": 150962684
+      }
+    ],
+    "bytes_released": 3438736617,
+    "preserved": "Source/data in Git; original backups; benchmark JSON in docs and science artifacts; no published Pages or runtime state removed"
+  },
+  "production_url": "https://rachane16.github.io/kuan-kreng-monitoring-platform/?smoke_case=september-6-9&smoke_at=2026-09-08T12%3A00%3A00Z#smoke",
+  "screenshots": [
+    {
+      "file": "docs/previews/phase2c-production-desktop.jpg",
+      "sha256": "c3a12470c66fbe5b0942dea3e5d0f9663f228fc245d0230e4e91c71a16cb3ce8",
+      "bytes": 83499
+    },
+    {
+      "file": "docs/previews/phase2c-production-mobile.jpg",
+      "sha256": "3c02debd56de7d44047f0dffb9fc2c8929fcdc21f42c0225588b981d7dff658e",
+      "bytes": 42100
+    },
+    {
+      "file": "docs/previews/phase2c-production-popup.jpg",
+      "sha256": "d8b1b2ddc9dc06309e9248bc5f88edb7d774bcd406c47cebdd4deb487efc06a5",
+      "bytes": 81139
+    },
+    {
+      "file": "docs/previews/phase2c-production-controls.jpg",
+      "sha256": "e665b0baa62da49f45818f328df65d417b68397301446a0e8ae449680ee28d91",
+      "bytes": 79524
+    },
+    {
+      "file": "docs/previews/phase2c-production-dark.jpg",
+      "sha256": "9eabb753f8d4b7c679b43cf52f953c35cac55c15a7dc5a26388260eaa60e1b2c",
+      "bytes": 82135
+    },
+    {
+      "file": "docs/previews/phase2c-production-overview.jpg",
+      "sha256": "5872d85ca9d3ac50fe57f1c25104a9d2863b80ddb804a737f5b3a9654cb5dd64",
+      "bytes": 79199
+    },
+    {
+      "file": "docs/previews/phase2c-production-live.jpg",
+      "sha256": "296ffa59eb3e59bffc216e87c28c9fce92cee3d4e2c9379383380adb3483dfbd",
+      "bytes": 74526
+    }
+  ],
+  "resource_policy_update": "Future verification preview artifacts retain manifest/checkpoint metadata only, not a duplicate full web tree; same engine/tests, packaging-only workflow change after tested release.",
+  "historical_engine_matches_tested_release": true
 }
