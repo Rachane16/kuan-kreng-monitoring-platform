@@ -65,9 +65,7 @@ function popup(airId,latlng,providedFire=null,cluster=false){
 }
 function openGrid(airId,event,fire=null,cluster=false){if(event.originalEvent)event.originalEvent.kkPopupHandled=true;mapPoint={airId,latlng:event.latlng};renderMapAirValue();L.popup({maxWidth:360,minWidth:250,maxHeight:420}).setLatLng(event.latlng).setContent(popup(airId,event.latlng,fire,cluster)).openOn(map);}
 function configureMap(){
-  map=L.map('map',{zoomControl:false,preferCanvas:true,scrollWheelZoom:true,minZoom:2,maxZoom:19});
-  L.control.zoom({position:'bottomright'}).addTo(map);
-  L.control.scale({position:'bottomleft',imperial:false,maxWidth:100}).addTo(map);
+  map=PlatformMapCore.create('map');
   for(const [name,z]of [['air',400],['fuels',410],['grid',430],['fire',480],['hotspots',550],['boundary',590],['stations',630]]){map.createPane(name);map.getPane(name).style.zIndex=z;}
   map.getPane('boundary').style.pointerEvents='none';map.getPane('fuels').style.pointerEvents='none';
   PlatformMapControls.attach(map,{fitBounds:()=>referenceLayer.getBounds(),toast});
@@ -349,7 +347,7 @@ async function init(){
     if(data.manifest.grid_validation.state!=='matched'||crossByAir.size!==data.airGrid.features.length)throw Error('กริดสองแหล่งไม่ตรงกัน กรุณาตรวจชุดข้อมูลก่อนแสดงร่วมกัน');
     const first=[data.air.maiac.start_date,data.fireIndex.dates[0]].sort()[0],last=[D.thaiDay(),data.fireIndex.dates.at(-1),...data.air.forecast.hours.map(h=>D.thaiDay(h.valid_time))].sort().at(-1);
     dates=M.dates(first,last);if(!dates.includes(state.date))state.date=D.thaiDay();$('date-input').min=dates[0];$('date-input').max=dates.at(-1);calendarMonth=state.date.slice(0,7);
-    projection=proj4('EPSG:4326','+proj=utm +zone=47 +datum=WGS84 +units=m +no_defs');configureMap();windLayer=GFSWind.attach(map,activeWind());initV2Controls();
+    projection=proj4('EPSG:4326','+proj=utm +zone=47 +datum=WGS84 +units=m +no_defs');configureMap();windLayer=GFSWind.attach(map,activeWind());windLayer.mountControls($('map-wind-panel'));initV2Controls();
     setView(state.view,true);if(state.view==='air'){$('show-fire').checked=false;$('show-hotspots').checked=false;}if(state.view==='fire')$('show-air').checked=false;
     stationMap=KKStationMap.create({map,grid:data.airGrid,boundary:data.boundary,bounds:referenceLayer.getBounds(),projection,readJson,insideGeometry:withinGeometry,dateText,timeText,format:fmt,onChange:event=>{if(event?.popupOnly){renderMapAirValue();return;}if(event?.stationActivated){state.pollutant='pm25';$('show-air').checked=true;mapPoint=null;}refresh(!!event?.stationActivated);}});
     await stationMap.init();
@@ -398,7 +396,7 @@ function selectedWindTime(){
   const hour=new Date(Date.now()+7*3600000).toISOString().slice(11,13);
   return state.date+'T'+hour+':00:00+07:00';
 }
-function windSource(){if(state.view==='smoke')return 'forecast';return GFSWind.selectSource({choice:windChoice,time:selectedWindTime(),interacted:windTimeWasChosen});}
+function windSource(){if(state.view==='smoke')return 'forecast';const chosen=GFSWind.choose({time:selectedWindTime(),onedata:data.oneDataWind,forecast:data.wind});return chosen.data===data.oneDataWind?'onedata':'forecast';}
 function activeWind(){if(state.view==='smoke')return smokeController?.wind||null;return windSource()==='onedata'?data.oneDataWind:data.wind;}
 function windTime(){if(state.view==='smoke')return smokeController?.time||null;return windSource()==='onedata'?data.oneDataWind?.frames[0]?.valid_time||null:selectedWindTime();}
 function renderV2Controls(){
