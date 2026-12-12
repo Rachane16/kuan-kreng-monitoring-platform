@@ -66,6 +66,7 @@ jobs:
           git add web/data/
           if ! git diff --cached --quiet; then
             git commit -m 'Synchronize verified monitoring data'
+            git pull --rebase origin main
             git push origin HEAD:main
           fi
       - name: Restore latest verified Thailand publication
