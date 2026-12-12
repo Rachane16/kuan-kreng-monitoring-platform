@@ -75,7 +75,7 @@ fn exact_cell_mass_conservation_all_resolutions_and_subcell_offset() {
     let mut i = input();
     i.events[0].lon += 0.0031;
     i.events[0].lat += 0.0013;
-    for grid in [500., 1000., 2000.] {
+    for grid in [500., 1000., 2000., 5000.] {
         for cutoff in [3., 4.] {
             i.dispersion.grid_m = grid;
             i.dispersion.cutoff_sigma = cutoff;

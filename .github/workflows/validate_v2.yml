@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: write
+  pages: write
+  id-token: write
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -18,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m pip install shapely==2.1.2 pyproj==3.7.2
+      - run: python -m pip install -r requirements-unified.txt
       - name: Validate snapshot and regression contracts
         run: |
           python -m unittest discover -s tests -p 'test_*.py'
@@ -29,8 +32,18 @@ jobs:
           node --check web/wind.js
           node --check web/ui-preferences.js
       - name: Package reviewable static preview (no Pages deploy)
+        if: ${{ !startsWith(github.ref, 'refs/heads/codex/unified-thailand') }}
         uses: actions/upload-artifact@v4
         with:
           name: v2-platform-preview
           path: web
           retention-days: 7
+  national-integration:
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/codex/unified-thailand')
+    needs: verify
+    uses: ./.github/workflows/unified-data.yml
+    with:
+      publish: false
+    secrets:
+      UNIFIED_MODEL_DECRYPT_KEY_B64: ${{ secrets.UNIFIED_MODEL_DECRYPT_KEY_B64 }}
+      UNIFIED_ADS_CONFIG: ${{ secrets.UNIFIED_ADS_CONFIG }}

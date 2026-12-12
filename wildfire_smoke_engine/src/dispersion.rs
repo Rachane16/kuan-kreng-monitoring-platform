@@ -69,7 +69,8 @@ impl Dispersion {
             "invalid source width"
         );
         ensure!(
-            [500., 1000., 2000.].contains(&self.grid_m) && [3., 4.].contains(&self.cutoff_sigma),
+            [500., 1000., 2000., 5000.].contains(&self.grid_m)
+                && [3., 4.].contains(&self.cutoff_sigma),
             "invalid grid or cutoff"
         );
         ensure!(

@@ -137,17 +137,20 @@ def normalize_output(root,surface=False):
     atomic_json(root/'manifest.json',m)
     if not surface and m.get('concentration_available'):normalize_output(root,True)
 
-def validate_frame(root,m,f):
+def validate_frame(root,m,f,validate_geometry=True):
     stats=f['mass_loading_stats'];p=m['dispersion_parameterization']['configuration']
     if stats['puffs_used']!=f['active_puffs']:raise ValueError('Gaussian must use every active puff')
     mass=f['mass_balance']['airborne_kg'];kept=mass*math.erf(p['cutoff_sigma']/math.sqrt(2))**2
     if not math.isclose(stats['airborne_mass_kg'],mass,abs_tol=1e-6,rel_tol=1e-8) or not math.isclose(stats['gaussian_truncation_kg'],mass-kept,abs_tol=1e-6):raise ValueError('Gaussian cutoff mass mismatch')
     r=load(root/f['raster_path']);ny,nx=r['shape'];values=r['values'];grid=r['grid_resolution_m']
-    if r.get('unit')!='kg/km2' or r.get('quantity')!='vertically_integrated_pm25_mass_loading' or len(values)!=nx*ny or nx*ny>1_500_000 or grid not in (500,1000,2000):raise ValueError('Invalid mass-loading raster')
+    if r.get('unit')!='kg/km2' or r.get('quantity')!='vertically_integrated_pm25_mass_loading' or len(values)!=nx*ny or nx*ny>1_500_000 or grid not in (500,1000,2000,5000):raise ValueError('Invalid mass-loading raster')
     if any(v is not None and (not isinstance(v,(int,float)) or not math.isfinite(v) or v<0) for v in values):raise ValueError('Invalid raster value')
     total=math.fsum(v for v in values if v is not None)*grid*grid/1e6
     if not math.isclose(total,stats['integrated_mass_kg'],abs_tol=1e-5,rel_tol=1e-8):raise ValueError('Raster mass integral mismatch')
     if stats['output_domain_cropped_kg']<0 or not math.isclose(kept-total,stats['output_domain_cropped_kg'],abs_tol=1e-5,rel_tol=1e-8):raise ValueError('Raster crop mass accounting')
+    # National mode publishes only surface smoke. It still checks every mass
+    # raster/accounting term, but need not normalize an unpublished column layer.
+    if not validate_geometry:return None
     fc=load(root/f['mass_loading_path']);validate_polygon(fc,f)
     if fc.get('bands_exclusive') is not True or fc.get('geometry_representation')!='exclusive_isobands':raise ValueError('Unprocessed cumulative contour candidates cannot be published')
     if fc.get('display_state')!=f.get('display_state') or f['display_state'] not in ('available','below_display_threshold','no_active_smoke'):raise ValueError('Invalid smoke display state')

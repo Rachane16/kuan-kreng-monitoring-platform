@@ -1,0 +1,45 @@
+name: Unified prototype manual software checks
+on:
+  workflow_dispatch:
+    inputs:
+      public_data_probe:
+        description: Fetch real recent FIRMS and CAMS into an isolated test artifact (ET requires private model)
+        type: boolean
+        default: false
+# Deliberately no schedule, push trigger, Pages permission or deployment job.
+permissions:
+  contents: read
+concurrency:
+  group: unified-prototype-manual-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-unified.txt
+      - run: node --test tests/*.test.cjs
+      - run: python -m unittest discover -s tests -p test_unified.py
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked --manifest-path wildfire_smoke_engine/Cargo.toml
+      - name: Optional isolated real data test (never publishes)
+        if: inputs.public_data_probe
+        run: |
+          mkdir -p .private/unified/probe
+          cp web/data/thailand/boundary-full.geojson.gz .private/unified/probe/
+          python scripts/thailand_fire.py --output .private/unified/probe
+          python scripts/thailand_air.py --output .private/unified/probe
+      - uses: actions/upload-artifact@v4
+        if: inputs.public_data_probe
+        with:
+          name: public-source-probe-only
+          path: .private/unified/probe
+          retention-days: 3

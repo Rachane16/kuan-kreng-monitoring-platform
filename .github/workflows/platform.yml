@@ -12,6 +12,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write
+  actions: write
   pages: write
   id-token: write
 jobs:
@@ -67,6 +68,10 @@ jobs:
             git commit -m 'Synchronize verified monitoring data'
             git push origin HEAD:main
           fi
+      - name: Restore latest verified Thailand publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/unified_artifacts.py restore
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload platform
@@ -96,3 +101,10 @@ jobs:
       - name: Deploy platform
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Clean consumed Pages transport artifacts
+        if: success() && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/unified_artifacts.py prune-pages

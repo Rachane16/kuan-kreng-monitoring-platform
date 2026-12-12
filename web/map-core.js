@@ -1,0 +1,2 @@
+/* Shared Leaflet camera; mode controllers supply layers and their own AOI. */
+(function(root){'use strict';root.PlatformMapCore={create(id){const map=L.map(id,{zoomControl:false,preferCanvas:true,scrollWheelZoom:true,minZoom:2,maxZoom:19});L.control.zoom({position:'bottomright'}).addTo(map);L.control.scale({position:'bottomleft',imperial:false,maxWidth:100}).addTo(map);return map;}};})(globalThis);

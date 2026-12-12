@@ -402,7 +402,7 @@ impl State {
                 }
             }
             ensure!(
-                self.puffs.len() <= 100_000,
+                self.puffs.len() <= input.max_active_puffs()?,
                 "puff compute budget exceeded; retaining last good run"
             );
             self.time = end;

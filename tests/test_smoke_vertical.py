@@ -22,6 +22,16 @@ class MeteorologySelectionTests(unittest.TestCase):
   with self.assertRaises(ValueError):M.decode(b'not a GRIB',0,0,['hpbl'],'test',None)
  def test_unverified_met_never_adapted(self):
   with self.assertRaises(ValueError):M.engine_met(dict(verified=False))
+ def test_partial_json_cache_can_continue_with_fresh_grib_axes(self):
+  import tempfile,gzip
+  from unittest.mock import patch,MagicMock
+  run=1797076800;axes=([0.,.25],[90.,90.25]);fields={k:[1.,1.,1.,1.] for k in ['u10','v10','hpbl']};record={'hpbl':{'retrieved_at':'2026-12-12T12:00:00Z'}}
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);value=dict(run=M.iso(run),lead=0,axes=axes,fields=fields,records=record);(root/'f000.json.gz').write_bytes(gzip.compress(json.dumps(value).encode()))
+   response=MagicMock();response.__enter__.return_value=response;response.url='unit-test';response.iter_content.return_value=[b'unit-test-bytes']
+   with patch.object(M.requests,'get',return_value=response),patch.object(M,'decode',return_value=(fields,record,axes)),patch.object(M.time,'sleep'):
+    met,wind=M.acquire_current(run,run+3600,root,bounds=(90.,0.,90.25,.25),horizon=0)
+   self.assertEqual(len(wind['frames']),2);self.assertEqual(met['latitudes'],[0.,.25]);self.assertEqual(wind['frames'][1]['u'],[1.,1.,1.,1.])
  def test_baseline_configuration_is_declared_not_calibrated(self):
   self.assertEqual(G.QUASI_PARAMETERS['mode'],'quasi_3d_gaussian_puff')
   self.assertEqual(G.VERTICAL['declaration'],'experimental_sensitivity_not_calibrated')
