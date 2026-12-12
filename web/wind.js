@@ -60,14 +60,14 @@
     const pane=map.createPane('windParticles');pane.style.zIndex=460;pane.style.pointerEvents='none';
     const canvas=L.DomUtil.create('canvas','wind-particle-canvas',pane),ctx=canvas.getContext('2d');canvas.setAttribute('aria-hidden','true');
     let enabled=false,frame=null,particles=[],raf=0,last=0,moving=false,destroyed=false;
-    const reduced=matchMedia('(prefers-reduced-motion: reduce)'),options={mode:'animated',density:1,speed:1,trail:.9,paused:false};
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)'),options={mode:'animated',density:1,speed:1,trail:.9,paused:false,respectReducedMotion:true};
     function stop(){if(raf)cancelAnimationFrame(raf);raf=0;last=0;}
     function clear(){ctx.clearRect(0,0,canvas.width,canvas.height);particles=[];}
     function resize(){const s=map.getSize(),dpr=Math.min(devicePixelRatio||1,2);canvas.width=s.x*dpr;canvas.height=s.y*dpr;canvas.style.width=s.x+'px';canvas.style.height=s.y+'px';ctx.setTransform(dpr,0,0,dpr,0,0);L.DomUtil.setPosition(canvas,map.containerPointToLayerPoint([0,0]));clear();}
     const seed=()=>{const s=map.getSize(),p=map.containerPointToLatLng([Math.random()*s.x,Math.random()*s.y]);return {lat:p.lat,lon:p.lng,age:Math.random()*4};};
     function animate(now){
       raf=0;if(destroyed||!enabled||!frame||document.hidden||options.paused||moving)return;
-      const arrows=options.mode==='arrows'||reduced.matches;
+      const arrows=options.mode==='arrows'||(options.respectReducedMotion&&reduced.matches);
       if(!arrows)raf=requestAnimationFrame(animate);
       if(!arrows&&last&&now-last<33)return;
       const dt=Math.min((now-last)/1000||.04,.08);last=now;
@@ -91,7 +91,7 @@
     function start(){if(!raf&&!destroyed&&enabled&&frame&&!document.hidden&&!options.paused&&!moving)raf=requestAnimationFrame(animate);}
     function setTime(time){const next=data?frameAt(data,time):null;if(next!==frame){frame=next;clear();}stop();start();return frame;}
     function toggle(on){enabled=!!on;canvas.hidden=!enabled;if(!enabled){stop();clear();}else start();}
-    function setOptions(value){for(const [k,v]of Object.entries(value)){if(k==='mode'&&['animated','arrows'].includes(v))options.mode=v;else if(k==='paused')options.paused=!!v;else if(k==='density'&&Number.isFinite(v))options.density=Math.max(.3,Math.min(2,v));else if(k==='speed'&&Number.isFinite(v))options.speed=Math.max(.25,Math.min(3,v));else if(k==='trail'&&Number.isFinite(v))options.trail=Math.max(.65,Math.min(.98,v));}stop();if(!options.paused)clear();canvas.dataset.paused=String(options.paused);start();}
+    function setOptions(value){for(const [k,v]of Object.entries(value)){if(k==='mode'&&['animated','arrows'].includes(v))options.mode=v;else if(k==='paused'||k==='respectReducedMotion')options[k]=!!v;else if(k==='density'&&Number.isFinite(v))options.density=Math.max(.3,Math.min(2,v));else if(k==='speed'&&Number.isFinite(v))options.speed=Math.max(.25,Math.min(3,v));else if(k==='trail'&&Number.isFinite(v))options.trail=Math.max(.65,Math.min(.98,v));}stop();if(!options.paused)clear();canvas.dataset.paused=String(options.paused);start();}
     const visibility=()=>{stop();start();},moveStart=()=>{moving=true;stop();clear();},moveEnd=()=>{moving=false;resize();start();},motion=()=>{stop();clear();start();};
     document.addEventListener('visibilitychange',visibility);reduced.addEventListener?.('change',motion);map.on('movestart',moveStart);map.on('moveend zoomend resize',moveEnd);resize();toggle(false);
     const api={setTime,toggle,setOptions,setData:value=>{if(value)validate(value);stop();data=value;frame=null;clear();},setOpacity:value=>canvas.style.opacity=String(Math.max(0,Math.min(1,value))),sample:(lon,lat)=>data?sample(frame,data,lon,lat):null,get available(){return !!frame;},get frame(){return frame;},destroy(){destroyed=true;stop();document.removeEventListener('visibilitychange',visibility);reduced.removeEventListener?.('change',motion);map.off('movestart',moveStart);map.off('moveend zoomend resize',moveEnd);canvas.remove();},mountControls(host){

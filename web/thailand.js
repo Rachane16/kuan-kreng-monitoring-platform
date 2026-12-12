@@ -16,10 +16,10 @@
   const pm25Labels = ['ดีมาก', 'ดี', 'ปานกลาง', 'เริ่มมีผลต่อสุขภาพ', 'มีผลต่อสุขภาพ'];
   const presets = [0, 6, 24, 48, 72];
   const layers = {
-    air: {label: 'ฝุ่นในอากาศ · IDW', color: '#65aac5', enabled: true},
-    fire: {label: 'จุดความร้อน FIRMS', color: '#cc753a', enabled: true},
-    wind: {label: 'ลมเคลื่อนไหว GFS', color: '#3e8f82', enabled: true},
-    tracks: {label: 'เส้นทางควัน', color: '#8272b5', enabled: false},
+    air: {label: 'ฝุ่นในอากาศ', color: '#65aac5', enabled: true},
+    fire: {label: 'จุดความร้อน', color: '#cc753a', enabled: true},
+    wind: {label: 'ลม', color: '#3e8f82', enabled: true},
+    tracks: {label: 'ทิศทางควัน', color: '#8272b5', enabled: false},
     surface: {label: 'ควัน PM₂.₅ · ระดับ 2 เมตร', color: '#b95860', enabled: false}
   };
   // Keep shared forecast links and make their requested layers visible.
@@ -33,13 +33,14 @@
   }
   const requestedTime = Date.parse(params.get('at'));
   let time = Number.isFinite(requestedTime) ? new Date(requestedTime) : currentHour();
-  let product = params.get('product') || 'cams_et_pm25';
+  let product = params.get('product') || 'cams_direct_pm25';
   let pollutant = ['pm25', 'pm1', 'pm01'].includes(params.get('pollutant')) ? params.get('pollutant') : 'pm25';
   let request = 0;
   let playback = 0;
 
   const mapCard = $('map-card');
   const header = document.querySelector('.page-header');
+  const logo = document.querySelector('.brand-logo').cloneNode(true);
   const about = $('open-about');
   const changeArea = document.querySelector('.mode-return');
   const windPanel = $('map-wind-panel');
@@ -54,6 +55,7 @@
   $('main').replaceChildren(header, mapCard);
   document.querySelector('.sidebar').remove();
   $('page-title').textContent = 'THAILAND MONITORING';
+  header.firstElementChild.prepend(logo);
   $('view-eyebrow').parentElement.remove();
   $('open-data-status').remove();
   about.setAttribute('aria-controls', 'th-about-dialog');
@@ -86,7 +88,11 @@
       (lead === 0 ? 'เริ่มรอบ' : '+' + lead + ' ชม.') + '</button>'),
     '</div></div><button type="button" id="th-smoke-latest">เปิดชุดควันล่าสุด</button></div>'
   ].join('');
-  mapWrap.append(timePanel);
+  const workspace = document.createElement('div');
+  workspace.className = 'th-workspace';
+  mapCard.before(workspace);
+  workspace.append(mapCard, timePanel);
+  timePanel.hidden = false;
 
   layerPanel.setAttribute('aria-label', 'ชั้นข้อมูล');
   layerPanel.innerHTML = panelHeading('ชั้นข้อมูล', 'ปิดชั้นข้อมูล') + [
@@ -115,7 +121,6 @@
     button.innerHTML = svg(path) + '<span>' + title + '</span>';
     return button;
   }
-  const timeTool = tool(timePanel.id, 'เวลา', 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18');
   const layerTool = $('map-layers-toggle');
   layerTool.removeAttribute('aria-label');
   layerTool.title = 'ชั้นข้อมูล';
@@ -126,19 +131,31 @@
   windTool.insertAdjacentHTML('beforeend', '<span>ลม</span>');
   const mapTool = $('map-controls-toggle');
   mapTool.insertAdjacentHTML('beforeend', '<span>แผนที่</span>');
-  toolStrip.replaceChildren(layerTool, timeTool, windTool, mapTool);
+  toolStrip.replaceChildren(windTool, mapTool);
+  const layerRail = document.createElement('div');
+  layerRail.className = 'th-layer-rail';
+  layerRail.append(layerTool, layerPanel);
+  workspace.append(layerRail);
+  layerPanel.hidden = false;
+  layerTool.hidden = true;
 
   const summary = document.createElement('details');
   summary.className = 'th-map-summary';
-  summary.open = !matchMedia('(max-width: 680px)').matches;
+  summary.open = true;
   summary.innerHTML = '<summary>สรุปบนแผนที่</summary><div id="th-metrics"></div>';
-  mapWrap.append(summary);
+  timePanel.append(summary);
   const footer = document.createElement('div');
+  const aodLegend = document.createElement('section');
+  aodLegend.className = 'th-aod-floating';
+  aodLegend.hidden = true;
+  aodLegend.innerHTML = '<button type="button" aria-label="ปิดเกณฑ์ AOD">×</button><strong>Aerosol optical depth at 550 nm · CAMS</strong><div class="th-aod-numbers"></div><div class="th-aod-gradient"></div>';
+  aodLegend.querySelector('button').onclick = () => { aodLegend.hidden = true; };
+  mapWrap.append(aodLegend);
   footer.className = 'th-map-footer';
   footer.innerHTML = '<div id="th-status" role="status">กำลังโหลดข้อมูล…</div><div id="th-legend"></div>';
   mapCard.append(footer);
   $('main').insertAdjacentHTML('beforeend',
-    '<section class="th-chart"><h2>จุดความร้อนรายวันในประเทศไทย</h2>' +
+    '<section class="th-chart"><div class="th-chart-heading"><h2>จุดความร้อนรายวันในประเทศไทย</h2><label>ย้อนหลัง <select id="th-chart-days"><option value="7">7 วัน</option><option value="15" selected>15 วัน</option><option value="30">30 วัน</option></select></label></div>' +
     '<p id="th-chart-readout">เลือกจุดบนกราฟเพื่อดูวันนั้นบนแผนที่</p>' +
     '<div id="th-fire-chart" class="th-plot" aria-label="จำนวนจุดความร้อน FIRMS รายวันในประเทศไทย"></div></section>');
   document.body.insertAdjacentHTML('beforeend',
@@ -153,10 +170,11 @@
   });
   about.addEventListener('click', () => about.setAttribute('aria-expanded', 'true'));
 
-  const panels = [layerTool, timeTool, windTool, mapTool];
+  const panels = [layerTool, windTool, mapTool];
   function showPanel(active) {
     for (const button of panels) {
       const open = button === active;
+      if (button === layerTool && !matchMedia('(max-width: 1050px)').matches) continue;
       button.setAttribute('aria-expanded', String(open));
       $(button.getAttribute('aria-controls')).hidden = !open;
     }
@@ -182,7 +200,7 @@
 
   const map = PlatformMapCore.create('map');
   // Scrolling the page over the map should not zoom it. Zoom buttons and pinch remain available.
-  map.scrollWheelZoom.disable();
+  map.scrollWheelZoom.enable();
   const airPane = map.createPane('th-air-surface');
   airPane.style.zIndex = '325';
   airPane.style.pointerEvents = 'none';
@@ -253,9 +271,11 @@
   }
   function updateLegend(kind, frame) {
     let html = '';
+    aodLegend.hidden = kind !== 'aod550' || !layers.air.enabled;
+    aodLegend.querySelector('.th-aod-numbers').innerHTML = [...data.breaks.aod550, 3].map(value => '<span>' + value + '</span>').join('');
     if (layers.air.enabled) {
       const isAod = kind === 'aod550';
-      html = legendRow('ความเข้มข้น ' + data.labels[kind] + (isAod ? ' · ไม่มีหน่วย' : ' · µg/m³'),
+      if (!isAod) html = legendRow('ความเข้มข้น ' + data.labels[kind] + ' · µg/m³',
         isAod ? data.aodPalette : data.palette, ranges(data.breaks[kind]), kind === 'pm25' ? pm25Labels : []);
       if (kind === 'pm25') html += '<p>ชื่อระดับอ้างอิงเกณฑ์ PM₂.₅ เฉลี่ย 24 ชม. สีบนแผนที่ใช้ค่าประมาณรายชั่วโมง</p>';
     }
@@ -292,7 +312,19 @@
       }
     });
     const wind = GFSWind.attach(map, null);
-    wind.mountControls(windPanel);
+    wind.setOptions({mode: 'animated', density: .85, speed: 1.2, trail: .92, respectReducedMotion: false});
+    const pauseWind = document.createElement('button');
+    pauseWind.type = 'button';
+    pauseWind.className = 'th-wind-pause';
+    pauseWind.textContent = 'พักลม';
+    pauseWind.setAttribute('aria-pressed', 'false');
+    pauseWind.onclick = () => {
+      const paused = pauseWind.getAttribute('aria-pressed') !== 'true';
+      wind.setOptions({paused});
+      pauseWind.setAttribute('aria-pressed', String(paused));
+      pauseWind.textContent = paused ? 'เล่นลมต่อ' : 'พักลม';
+    };
+    windPanel.append(pauseWind);
     $('wind-source').closest('label').hidden = true;
     $('show-wind').checked = layers.wind.enabled;
     $('wind-opacity').oninput = () => wind.setOpacity(Number($('wind-opacity').value));
@@ -312,7 +344,7 @@
       .filter(day => Number.isInteger(day.national_count) && day.national_count > 0)
       .sort((left, right) => left.date.localeCompare(right.date));
     const fireByDate = new Map(fireIndex.days.map(day => [day.date, day]));
-    $('th-product').value = Object.hasOwn(air.products, product) ? product : 'cams_et_pm25';
+    $('th-product').value = Object.hasOwn(air.products, product) ? product : 'cams_direct_pm25';
     product = $('th-product').value;
     $('th-smoke-latest').disabled = !smoke;
     $('th-latest').disabled = !fireDays.length;
@@ -405,9 +437,11 @@
     const defaultReadout = 'เลือกจุดบนกราฟเพื่อดูวันนั้นบนแผนที่';
     let chartWidth = 0;
     function drawChart() {
-      if (chartWidth === plot.clientWidth) return;
       chartWidth = plot.clientWidth;
-      DropLineChart.render(plot, fireDays.map(day => ({date: day.date, value: day.national_count})), {
+      const cutoff = new Date(+currentHour() - (Number($('th-chart-days').value) - 1) * 24 * hour);
+      const firstDate = data.thaiDay(cutoff);
+      const lastDate = data.thaiDay(currentHour());
+      DropLineChart.render(plot, fireDays.filter(day => day.date >= firstDate && day.date <= lastDate).map(day => ({date: day.date, value: day.national_count})), {
         unit: 'จุด', color: '#b8652e', selectedDate: data.thaiDay(time), format: value => number.format(value),
         dateText: date => dateOnly.format(new Date(date + 'T12:00:00+07:00')), onSelect: selectFire,
         onInspect: description => { $('th-chart-readout').textContent = description; },
@@ -415,6 +449,7 @@
       });
     }
     const chartObserver = new ResizeObserver(drawChart);
+    $('th-chart-days').onchange = drawChart;
     chartObserver.observe(plot);
     drawChart();
 
@@ -518,8 +553,18 @@
         }
       }
       if (tracks) L.geoJSON(tracks, {
-        style: {color: '#726bb2', weight: 1.3, opacity: .55},
-        onEachFeature: (feature, layer) => layer.bindPopup('เส้นทางควัน FIRMS · ' + escape(feature.properties.source_id))
+        style: {color: '#726bb2', weight: 1.5, opacity: .7, dashArray: '5 6'},
+        onEachFeature: (feature, layer) => {
+          layer.bindPopup('ทิศทางควัน · ' + escape(feature.properties.source_id));
+          const lines = feature.geometry.type === 'MultiLineString' ? feature.geometry.coordinates : [feature.geometry.coordinates];
+          for (const line of lines) {
+            const end = line.at(-1);
+            const previous = line.findLast(point => point[0] !== end[0] || point[1] !== end[1]);
+            if (!previous) continue;
+            const angle = Math.atan2(-(end[1] - previous[1]), (end[0] - previous[0]) * Math.cos(end[1] * Math.PI / 180)) * 180 / Math.PI;
+            L.marker([end[1], end[0]], {interactive: false, icon: L.divIcon({className: 'th-smoke-arrow', iconSize: [14,14], iconAnchor: [7,7], html: '<span style="transform:rotate(' + angle + 'deg)">➤</span>'})}).addTo(mapLayers.tracks);
+          }
+        }
       }).addTo(mapLayers.tracks);
       if (surface) L.geoJSON(surface, {
         style: feature => ({color: '#986260', weight: .4, fillOpacity: .5, fillColor: smokeColors[feature.properties.concentration_band - 1]}),
@@ -547,7 +592,7 @@
       $('wind-source-caption').textContent = windData && layers.wind.enabled ? 'NOAA GFS · 10 เมตร' : '';
 
       const metric = (title, value, sub, color) => '<div class="th-metric"><i aria-hidden="true" style="--swatch:' +
-        color + '"></i><div><span>' + title + '</span><strong>' + value + '</strong><small>' + sub + '</small></div></div>';
+        color + '">' + (title.includes('จุดความร้อน') ? '♨' : '◉') + '</i><div><span>' + title + '</span><strong>' + value + '</strong><small>' + sub + '</small></div></div>';
       $('th-metrics').innerHTML =
         metric(data.labels[kind] + ' · เฉลี่ยประเทศไทย', mean === null ? 'ไม่มีข้อมูล' : number.format(mean) + ' ' + unit,
           product === 'cams_et_pm25' ? 'CAMS 550 → ET' : escape(selectedProduct.title), data.color(mean, kind) || '#9ba9a2') +
