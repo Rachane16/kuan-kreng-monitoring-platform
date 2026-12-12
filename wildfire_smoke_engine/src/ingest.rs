@@ -38,7 +38,25 @@ pub struct Input {
     pub meteorology: Vec<crate::vertical::Meteorology>,
 }
 impl Input {
+    /// Explicit software capacity for wider domains; physics and default KK
+    /// capacity stay unchanged. Reject arbitrary/unbounded resource requests.
+    pub fn max_active_puffs(&self) -> Result<usize> {
+        match self.provenance.pointer("/compute_budget/max_active_puffs") {
+            None => Ok(100_000),
+            Some(value) => {
+                let n = value
+                    .as_u64()
+                    .ok_or_else(|| anyhow::anyhow!("invalid puff capacity"))?;
+                ensure!(
+                    (100_000..=150_000).contains(&n),
+                    "puff capacity outside bounded range"
+                );
+                Ok(n as usize)
+            }
+        }
+    }
     pub fn validate(&self) -> Result<()> {
+        self.max_active_puffs()?;
         ensure!(self.schema_version == 1, "input schema");
         self.dispersion.validate()?;
         ensure!(!self.winds.is_empty(), "missing meteorology");

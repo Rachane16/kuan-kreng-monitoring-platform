@@ -2,6 +2,7 @@
 name = "wildfire_smoke_engine"
 version = "0.1.0"
 edition = "2021"
+default-run = "wildfire_smoke_engine"
 
 [dependencies]
 anyhow = "1"
