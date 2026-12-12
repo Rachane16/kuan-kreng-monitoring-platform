@@ -1,0 +1,8 @@
+/* Only the selected domain's controller loads source data. Legacy links remain KK. */
+(()=>{'use strict';const mode=UnifiedModel.route(location.href);document.documentElement.dataset.platformMode=mode;
+const link=document.createElement('a');link.className='mode-return';link.href='./';link.textContent='เปลี่ยนพื้นที่ / Change mode';document.querySelector('.sidebar .brand').after(link);
+if(mode==='selection'){
+ const section=document.createElement('main');section.id='mode-selection';section.innerHTML='<div class="mode-intro"><span class="mode-kicker">AIR QUALITY & WILDFIRE</span><h1>พื้นที่ต่างกัน<br>มองเห็นได้ในที่เดียว</h1><p>เลือกพื้นที่ติดตามฝุ่น จุดความร้อน และการเคลื่อนตัวของควันไฟ</p></div><div class="mode-cards"><a class="mode-card kk-choice" href="?mode=kuankreng#overview"><span class="mode-symbol" aria-hidden="true">◈</span><small>KUAN KRENG</small><h2>พรุควนเคร็ง</h2><p>ระบบเดิมครบทุกมิติ ตั้งแต่ฝุ่น เชื้อเพลิง การปล่อย และควันไฟป่า</p><span class="mode-enter">เข้าสู่พื้นที่ศึกษา</span></a><a class="mode-card th-choice" href="?mode=thailand#overview"><span class="mode-symbol" aria-hidden="true">◎</span><small>THAILAND</small><h2>ประเทศไทย</h2><p>สำรวจฝุ่น จุดความร้อน และควันข้ามพื้นที่ในระดับประเทศ</p><span class="mode-enter">เข้าสู่ประเทศไทย</span></a></div><p class="prototype-note">Experimental development · Thailand Mode สำหรับทดสอบในเครื่อง · ไม่ได้สอบเทียบโมเดลเพิ่มเติม</p>';document.body.append(section);return;
+}
+const script=document.createElement('script');script.src=mode==='kuankreng'?'./app.js?v=unified-local1':'./thailand.js?v=unified-local1';document.body.append(script);
+})();
