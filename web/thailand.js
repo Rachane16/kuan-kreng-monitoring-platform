@@ -592,7 +592,7 @@
       $('wind-source-caption').textContent = windData && layers.wind.enabled ? 'NOAA GFS · 10 เมตร' : '';
 
       const metric = (title, value, sub, color) => '<div class="th-metric"><i aria-hidden="true" style="--swatch:' +
-        color + '">' + (title.includes('จุดความร้อน') ? '♨' : '◉') + '</i><div><span>' + title + '</span><strong>' + value + '</strong><small>' + sub + '</small></div></div>';
+        color + '">' + (title.includes('จุดความร้อน') ? '♨' : kind === 'pm25' ? (['☺','☺','−','☹','☹'][data.palette.indexOf(color)] || '−') : '−') + '</i><div><span>' + title + '</span><strong>' + value + '</strong><small>' + sub + '</small></div></div>';
       $('th-metrics').innerHTML =
         metric(data.labels[kind] + ' · เฉลี่ยประเทศไทย', mean === null ? 'ไม่มีข้อมูล' : number.format(mean) + ' ' + unit,
           product === 'cams_et_pm25' ? 'CAMS 550 → ET' : escape(selectedProduct.title), data.color(mean, kind) || '#9ba9a2') +
@@ -603,7 +603,7 @@
         layers.air.enabled && (hasAir ? 'CAMS · IDW' : 'ฝุ่น · ไม่มีข้อมูลตรงเวลา'),
         layers.fire.enabled && (fire ? 'FIRMS' : 'FIRMS · ไม่มีข้อมูลของวันนี้'),
         layers.wind.enabled && (windData ? 'ลม GFS' : 'ลม · ไม่มีข้อมูลตรงเวลา'),
-        layers.tracks.enabled && (tracks ? 'เส้นทางควัน' : 'เส้นทางควัน · ไม่มีข้อมูลตรงเวลา'),
+        layers.tracks.enabled && (tracks ? 'ทิศทางควัน' : 'ทิศทางควัน · ไม่มีข้อมูลตรงเวลา'),
         layers.surface.enabled && (surface ? 'ควัน GFAS · แบบจำลองทดลอง' : 'ควัน GFAS · ไม่มีข้อมูลตรงเวลา')
       ].filter(Boolean);
       $('th-status').textContent = [dateTime.format(frameTime), ...availability].join(' · ');
