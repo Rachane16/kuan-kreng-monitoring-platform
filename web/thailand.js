@@ -1,87 +1,585 @@
-/* Domain controller only. Camera, basemaps, wind physics and PM equations are shared. */
-(async()=>{'use strict';
-const $=id=>document.getElementById(id),U=UnifiedModel,D=KKData,params=new URLSearchParams(location.search),cache=new Map();
-const root='data/thailand/',empty=()=>({type:'FeatureCollection',features:[]}),fmt=n=>Number.isFinite(n)?n.toLocaleString('th-TH',{maximumFractionDigits:2}):'NoData';
-const thai=t=>new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'}).format(new Date(t));
-const esc=s=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function json(path,optional=false){if(cache.has(path))return cache.get(path);try{const response=await fetch(root+path,{signal:AbortSignal.timeout(30000)});if(!response.ok)throw Error('HTTP '+response.status);let bytes=await response.arrayBuffer();if(bytes.byteLength>28*1024*1024)throw Error('Response budget exceeded');if(new Uint8Array(bytes)[0]===31)bytes=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();const value=JSON.parse(new TextDecoder().decode(bytes));cache.set(path,value);if(cache.size>18)cache.delete(cache.keys().next().value);return value;}catch(error){if(optional)return null;throw Error(path+': '+error.message);}}
-let time=params.get('at')||new Date(Math.floor(Date.now()/3600000)*3600000).toISOString(),product=params.get('product')||'cams_et_pm25',pollutant=params.get('pollutant')||'pm25',view=['air','fire','smoke'].includes(location.hash.slice(1))?location.hash.slice(1):'overview',ticket=0,airOn=true,fireOn=true,tracksOn=true,smokeOn=true,windOn=true,wind=null,windData=null,smoke=null;
-const mapCard=$('map-card'),header=document.querySelector('.page-header');mapCard.remove();header.remove();$('main').replaceChildren(header);$('page-title').textContent='THAILAND MONITORING';$('view-eyebrow').parentElement.firstChild.textContent='THAILAND / ';
-document.querySelector('.side-label').textContent='ประเทศไทย · ข้อมูลจริงหลายมิติ';document.querySelector('.sidebar-bottom span').textContent='THAILAND · EXPERIMENTAL';
-document.querySelector('[data-view="fire"] strong').textContent='จุดความร้อน';document.querySelector('[data-view="fire"] small').textContent='ACTIVE FIRE';
-$('date-toolbar').hidden=true;
-const side=document.createElement('section');side.className='national-side';side.innerHTML='<h2>ช่วงเวลาแสดงผล</h2><label>วันที่และเวลาไทย<input id="th-time" type="datetime-local" step="3600"></label><div class="date-nav"><button id="th-now" type="button">ปัจจุบัน</button><button id="th-latest" type="button">ข้อมูลไฟล่าสุด</button></div><label>พยากรณ์ CAMS / GFS<select id="th-hour"><option value="0">ใกล้ปัจจุบัน</option><option value="6">+6 ชั่วโมง</option><option value="24">+24 ชั่วโมง</option><option value="48">+48 ชั่วโมง</option><option value="72">+72 ชั่วโมง</option></select></label><p id="th-time-label"></p><p>ไม่มีข้อมูล ณ เวลาที่เลือก จะแสดง NoData โดยไม่ยืมค่าจากวันอื่น</p>';
-$('date-toolbar').after(side);
-const transport=document.createElement('div');transport.className='national-transport';transport.innerHTML='<div class="date-nav"><button id="th-prev-time" aria-label="ชั่วโมงก่อนหน้า">‹</button><button id="th-play" aria-label="เล่นลำดับเวลา" aria-pressed="false">▶</button><button id="th-next-time" aria-label="ชั่วโมงถัดไป">›</button></div><input id="th-range" type="range" min="0" max="72" value="0" aria-label="ช่วงพยากรณ์ 72 ชั่วโมง"><button id="th-smoke-latest" type="button">เปิดชุดควันล่าสุด</button>';
-side.append(transport);let playback=0;
-const content=document.createElement('div');content.innerHTML='<div class="national-head"><div><span class="eyebrow">NATIONAL / REGIONAL EXPLORER</span><h2 id="th-title">ภาพรวมประเทศไทย</h2><p>ต้นแบบทดลอง · CAMS 550 → ET เดิม · FIRMS · ลม GFS</p></div><div class="national-title-actions"><a href="?mode=kuankreng#overview">กลับพรุควนเคร็ง</a></div></div><section class="national-controls"><label>ผลิตภัณฑ์ข้อมูล<select id="th-product"><option value="cams_et_pm25">CAMS AOD 550 nm → ET · PM₂.₅</option><option value="cams_direct_pm25">CAMS Direct PM₂.₅</option><option value="cams_aod550">CAMS AOD 550 nm</option></select></label><label>ขนาดฝุ่น<select id="th-pollutant"><option value="pm25">PM₂.₅</option><option value="pm1">PM₁ · สมการเดิม</option><option value="pm01">PM₀.₁ · สมการเดิม</option></select></label><div><strong>ความละเอียดต้นทาง 0.4°</strong><p class="national-aoi-note">CAMS เป็นแบบจำลอง · ET ใช้โมเดลเดิมโดยไม่ฝึกใหม่ · MAIAC ใช้เฉพาะควนเคร็ง</p></div></section><section class="national-metrics" id="th-metrics" aria-live="polite"></section><div class="national-layer-bar"><label><input id="th-air" type="checkbox" checked>ฝุ่นในอากาศ</label><label><input id="th-fire" type="checkbox" checked>FIRMS</label><label><input id="th-wind" type="checkbox" checked>ลมเคลื่อนไหว</label><label><input id="th-tracks" type="checkbox" checked>เส้นทางควัน</label><label><input id="th-surface" type="checkbox" checked>Smoke PM₂.₅ · 2 เมตร</label></div><div id="th-status" class="national-status" role="status">กำลังตรวจข้อมูลจริง…</div><div id="th-map-slot"></div><section id="th-fire-chart" class="national-chart" aria-label="วันที่ตรวจพบจุดความร้อน"></section><details class="national-provenance" id="th-provenance"><summary>แหล่งข้อมูล เวลา และข้อจำกัด</summary><div id="th-source-detail"></div></details><p class="national-aoi-note">Experimental development · ไม่บวกค่าฝุ่น CAMS กับควันจากไฟ · ไม่คำนวณการปล่อยระดับประเทศจากจำนวนจุดความร้อน</p>';
-$('main').append(content);$('th-map-slot').append(mapCard);$('map').setAttribute('aria-label','แผนที่ประเทศไทยและภูมิภาคเอเชียตะวันออกเฉียงใต้');$('fit-map').querySelector('span').textContent='กลับประเทศไทย';
-const legend=document.createElement('div');legend.className='national-legend';legend.id='th-legend';document.querySelector('.map-wrap').append(legend);
-const map=PlatformMapCore.create('map');const airLayer=L.layerGroup().addTo(map),fireLayer=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map),surfaceLayer=L.layerGroup().addTo(map);let boundaryLayer;
-let render=async()=>{};
-function status(s){$('th-status').textContent=s;}
-function updateURL(){const u=new URL(location.href);u.searchParams.set('mode','thailand');u.searchParams.set('at',new Date(time).toISOString());u.searchParams.set('product',product);u.searchParams.set('pollutant',pollutant);u.hash=view;history.replaceState(null,'',u);}
-function updateTime(){const t=new Date(Date.parse(time)+7*3600000).toISOString().slice(0,16);$('th-time').value=t;$('th-time-label').textContent=thai(time);}
-function setTime(t){if(!Number.isFinite(Date.parse(t)))return;time=new Date(t).toISOString();updateTime();updateURL();render();}
-function metric(title,value,note){return '<article class="national-metric"><small>'+title+'</small><strong>'+esc(value)+'</strong><p>'+esc(note)+'</p></article>';}
-try{
- const [boundary,air,grid,fireIndex,windIndex]=await Promise.all([json('boundary.geojson'),json('cams.json.gz'),json('cams-grid.geojson.gz'),json('fire/index.json'),json('wind/index.json')]);
- const winds=await Promise.all(windIndex.runs.map(r=>json(r.path)));smoke=await json('smoke/manifest.json',true);const pipelineStatus=await json('status.json',true);const smokeWinds=smoke?.wind_paths?await Promise.all(smoke.wind_paths.map(p=>json('smoke/'+p))):winds;
- boundaryLayer=L.geoJSON(boundary,{style:{color:'#247259',weight:1.6,dashArray:'5 4',fill:false},interactive:false}).addTo(map);map.fitBounds(boundaryLayer.getBounds(),{padding:[18,18]});
- PlatformMapControls.attach(map,{fitBounds:()=>boundaryLayer.getBounds(),toast:status});
- wind=GFSWind.attach(map,null);wind.mountControls($('map-wind-panel'));$('show-wind').checked=true;$('wind-source').closest('label').hidden=true;
- for(const [button,panel] of [['map-controls-toggle','map-controls-panel'],['map-wind-toggle','map-wind-panel']])$(button).onclick=()=>{const open=$(panel).hidden;document.querySelectorAll('.map-tool-panel').forEach(p=>p.hidden=true);$(panel).hidden=!open;$(button).setAttribute('aria-expanded',String(open));};
- document.querySelectorAll('[data-close-map-panel]').forEach(b=>b.onclick=()=>b.closest('.map-tool-panel').hidden=true);
- $('show-wind').onchange=()=>{$('th-wind').checked=$('show-wind').checked;windOn=$('show-wind').checked;wind.toggle(windOn);};$('wind-opacity').oninput=()=>wind.setOpacity(Number($('wind-opacity').value));
- $('open-about').onclick=()=>{$('th-provenance').open=true;$('th-provenance').scrollIntoView({behavior:'smooth'});};$('open-data-status').onclick=$('open-about').onclick;
- $('th-product').value=air.products[product]?product:'cams_et_pm25';product=$('th-product').value;$('th-pollutant').value=['pm25','pm1','pm01'].includes(pollutant)?pollutant:'pm25';pollutant=$('th-pollutant').value;
- $('th-product').onchange=()=>{product=$('th-product').value;updateURL();render();};$('th-pollutant').onchange=()=>{pollutant=$('th-pollutant').value;updateURL();render();};
- $('th-time').onchange=()=>setTime($('th-time').value+':00+07:00');$('th-now').onclick=()=>setTime(new Date(Math.floor(Date.now()/3600000)*3600000));$('th-hour').onchange=()=>setTime(new Date(anchor()+Number($('th-hour').value)*3600000));
- $('th-latest').onclick=()=>{const d=fireIndex.days.filter(d=>d.national_count>0).at(-1);if(d)setTime(d.date+'T23:00:00+07:00');};
- $('th-smoke-latest').onclick=()=>{if(smoke){view='smoke';setTime(smoke.reference_time_utc);}else status('ยังไม่มีชุดควันที่ตรวจผ่าน · ไม่แสดงค่าจำลองแทน');};
- const anchor=()=>smoke&&view==='smoke'?Date.parse(smoke.reference_time_utc):Date.parse(windIndex.reference_time_utc);
- $('th-prev-time').onclick=()=>setTime(new Date(Date.parse(time)-3600000));$('th-next-time').onclick=()=>setTime(new Date(Date.parse(time)+3600000));$('th-range').oninput=()=>setTime(new Date(anchor()+Number($('th-range').value)*3600000));
- $('th-play').onclick=()=>{if(playback){clearInterval(playback);playback=0;}else playback=setInterval(()=>{if(document.hidden)return;const next=(Number($('th-range').value)+1)%73;$('th-range').value=next;setTime(new Date(anchor()+next*3600000));},1500);$('th-play').setAttribute('aria-pressed',String(!!playback));$('th-play').textContent=playback?'Ⅱ':'▶';};
- document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;updateURL();render();});
- for(const [id,set] of [['th-air',v=>airOn=v],['th-fire',v=>fireOn=v],['th-wind',v=>{windOn=v;$('show-wind').checked=v;}],['th-tracks',v=>tracksOn=v],['th-surface',v=>smokeOn=v]])$(id).onchange=()=>{set($(id).checked);render();};
- $('th-fire-chart').innerHTML=fireIndex.days.filter(d=>d.national_count>0).map(d=>'<button type="button" data-day="'+d.date+'">'+d.date+'<span style="height:'+Math.min(90,12+Math.sqrt(d.national_count)*2)+'px"></span>'+d.national_count+' จุด</button>').join('');
- $('th-fire-chart').querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>setTime(b.dataset.day+'T23:00:00+07:00'));
- const area=new Map(grid.features.map(f=>[f.properties.grid_id,f.properties.overlap_m2]));
- render=async()=>{
-  const job=++ticket,day=D.thaiDay(time),p=air.products[product],frame=U.frame(p.frames,time,true),aod=product==='cams_aod550',values=new Map((frame?.cells||[]).map(([id,v])=>[id,aod?v:D.concentration(v,pollutant)]));
-  const offset=(Date.parse(time)-anchor())/3600000,inRange=offset>=0&&offset<=72,range=$('th-range'),hours=$('th-hour');
-  range.value=String(Math.max(0,Math.min(72,offset)));range.disabled=!inRange;range.setAttribute('aria-valuetext',inRange?'+'+offset+' ชั่วโมง':'เวลาที่เลือกอยู่นอกช่วงพยากรณ์');
-  let custom=hours.querySelector('option[value="custom"]');if(!custom){custom=document.createElement('option');custom.value='custom';custom.disabled=true;hours.append(custom);}
-  const preset=[0,6,24,48,72].includes(offset);custom.hidden=preset;custom.textContent='เวลาที่เลือก ('+(offset>=0?'+':'')+offset+' ชม.)';hours.value=preset?String(offset):'custom';
-  document.querySelector('.national-controls').hidden=view==='smoke'||view==='fire';
-  updateTime();document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===view);b.setAttribute('aria-current',b.dataset.view===view?'page':'false');});$('view-eyebrow').textContent=view.toUpperCase();$('th-title').textContent=({overview:'ภาพรวมประเทศไทย',air:'ฝุ่นในอากาศ',fire:'จุดความร้อนจากดาวเทียม',smoke:'ติดตามควันไฟป่า · ภูมิภาค'})[view];$('th-pollutant').disabled=aod;
-  airLayer.clearLayers();fireLayer.clearLayers();trackLayer.clearLayers();surfaceLayer.clearLayers();let total=0,weight=0;
-  for(const [id,v] of values)if(Number.isFinite(v)){total+=v*(area.get(id)||0);weight+=area.get(id)||0;}
-  const unit=aod?'ไม่มีหน่วย':'µg/m³',label=aod?'AOD 550 nm':D.labels[pollutant];
-  if(airOn&&view!=='fire'&&view!=='smoke'&&frame)L.geoJSON(grid,{filter:f=>Number.isFinite(values.get(f.properties.grid_id)),style:f=>({fillColor:D.color(values.get(f.properties.grid_id),aod?'aod550':pollutant),fillOpacity:.52,color:'#fff',weight:.25}),onEachFeature:(f,l)=>l.bindPopup('<strong>'+esc(label)+' · '+fmt(values.get(f.properties.grid_id))+' '+unit+'</strong><p>'+esc(p.title)+'</p><p>'+esc(thai(time))+'</p><small>ค่าประจำเซลล์ CAMS 0.4° · ไม่ใช่สถานีตรวจวัด</small>')}).addTo(airLayer);
-  const windPool=view==='smoke'?smokeWinds:winds;const selected=GFSWind.choose({time,bounds:view==='smoke'?U.domains.regional.bounds:U.domains.thailand.bounds,forecast:windPool.at(-1),archives:windPool.slice(0,-1)});if(selected.data!==windData){windData=selected.data;wind.setData(windData);}wind.setTime(time);wind.toggle(windOn);$('wind-time-status').textContent=windData?'GFS · '+thai(time)+' · run '+windData.model_run_time:'NoData · ไม่มีลมครอบคลุมเวลาและพื้นที่ที่เลือก';$('wind-source-caption').textContent=windData?'NOAA GFS 10 m · '+thai(time):'Wind NoData';
-  const entry=fireIndex.days.find(d=>d.date===day),fire=entry?await json(entry.path):null;if(job!==ticket)return;const detections=fire?U.visibleFire(fire.features,time,day,view==='smoke'):[];
-  if(fireOn)for(const f of detections)L.circleMarker([f.geometry.coordinates[1],f.geometry.coordinates[0]],{radius:3.5,weight:.7,color:'#fff',fillColor:'#d87937',fillOpacity:.85}).bindPopup('<strong>FIRMS · '+esc(f.properties.satellite)+'</strong><p>'+esc(thai(f.properties.acquired_utc))+'</p><p>FRP '+fmt(f.properties.frp_mw)+' MW · confidence '+esc(f.properties.confidence)+'</p>').addTo(fireLayer);
-  let smokeFrame=smoke?.frames.find(f=>Date.parse(f.valid_time_utc)===Date.parse(time));let smokeNote=smokeFrame?'เส้นทาง FIRMS ไม่มีมวล ไม่ใช่ค่าความเข้มข้น':'NoData · ไม่มีชุดควันตรงกับเวลาที่เลือก';
-  if(smokeFrame&&(view==='smoke'||view==='overview')){
-   if(tracksOn&&smokeFrame.trajectory_path){const fc=await json('smoke/'+smokeFrame.trajectory_path);if(job!==ticket)return;L.geoJSON(fc,{style:{color:'#726bb2',weight:1.3,opacity:.55},onEachFeature:(f,l)=>l.bindPopup('เส้นทางไม่มีมวล · FIRMS '+esc(f.properties.source_id)+'<p>เริ่ม '+esc(thai(f.properties.acquired_utc))+'</p><p>ไม่ใช้ตีความเป็นความเข้มข้น</p>')}).addTo(trackLayer);}
-   if(smokeOn&&smokeFrame.concentration_path){const fc=await json('smoke/'+smokeFrame.concentration_path);if(job!==ticket)return;L.geoJSON(fc,{style:f=>({color:'#bc6c37',weight:.4,fillColor:['#e0cfe3','#c0a4ce','#a97fae','#bb6c84','#c25c54','#a83835'][(f.properties.concentration_band||1)-1],fillOpacity:.4}),onEachFeature:(f,l)=>l.bindPopup('Smoke-specific PM₂.₅ · 2 m<p>'+esc(f.properties.concentration_lower_ugm3+'–'+(f.properties.concentration_upper_ugm3??'สูงกว่า')+' µg/m³ · '+thai(time)+' · cell mean 5km · ไม่ใช่ AQI')+'</p>')}).addTo(surfaceLayer);smokeNote='GFAS → Gaussian puff · PM₂.₅ ที่ 2 m · Experimental';}
+/* Thailand-only dashboard. The original Kuan Kreng controller stays separate. */
+(async () => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const data = KKData;
+  const hour = 3600000;
+  const currentHour = () => new Date(Math.floor(Date.now() / hour) * hour);
+  const dateTime = new Intl.DateTimeFormat('th-TH', {timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short'});
+  const dateOnly = new Intl.DateTimeFormat('th-TH', {timeZone: 'Asia/Bangkok', dateStyle: 'medium'});
+  const number = new Intl.NumberFormat('th-TH', {maximumFractionDigits: 2});
+  const escape = value => String(value ?? '—').replace(/[&<>"']/g, c =>
+    ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+  const svg = path => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+  const smokeColors = ['#e0cfe3','#c0a4ce','#a97fae','#bb6c84','#c25c54','#a83835'];
+  const pm25Labels = ['ดีมาก', 'ดี', 'ปานกลาง', 'เริ่มมีผลต่อสุขภาพ', 'มีผลต่อสุขภาพ'];
+  const presets = [0, 6, 24, 48, 72];
+  const layers = {
+    air: {label: 'ฝุ่นในอากาศ · IDW', color: '#65aac5', enabled: true},
+    fire: {label: 'จุดความร้อน FIRMS', color: '#cc753a', enabled: true},
+    wind: {label: 'ลมเคลื่อนไหว GFS', color: '#3e8f82', enabled: true},
+    tracks: {label: 'เส้นทางควัน', color: '#8272b5', enabled: false},
+    surface: {label: 'ควัน PM₂.₅ · ระดับ 2 เมตร', color: '#b95860', enabled: false}
+  };
+  // Keep shared forecast links and make their requested layers visible.
+  const linkView = location.hash.slice(1);
+  let smokeClock = linkView === 'smoke';
+  if (linkView === 'fire' || smokeClock) layers.air.enabled = false;
+  if (smokeClock) layers.tracks.enabled = layers.surface.enabled = true;
+  if (params.has('layers')) {
+    const enabled = new Set(params.get('layers').split(','));
+    for (const [key, layer] of Object.entries(layers)) layer.enabled = enabled.has(key);
   }
-  $('th-metrics').innerHTML=metric(label+' · เฉลี่ยพื้นที่',weight?fmt(total/weight)+' '+unit:'NoData',p.title+' · native 0.4°')+metric(view==='smoke'?'FIRMS · ภูมิภาค':'FIRMS · ในประเทศไทย',fire?fmt(detections.length)+' จุด':'NoData','ตรวจพบไม่เกินเวลาที่เลือก · ไม่ใช่พื้นที่เผาไหม้')+metric('Smoke PM₂.₅ · สูงสุดในโดเมน',Number.isFinite(smokeFrame?.surface_max_ug_m3)?fmt(smokeFrame.surface_max_ug_m3)+' µg/m³':smokeFrame?'เส้นทางไม่มีมวล':'NoData',smokeNote+' · cell mean 5km / 2m / ไม่ใช่ AQI');
-  legend.innerHTML='<strong>'+esc(view==='smoke'?'Smoke PM₂.₅ · Experimental':label+' · '+unit)+'</strong><div class="national-palette"></div><span>'+esc(view==='smoke'?'1 · 5 · 15 · 25 · 37.5 · 75 µg/m³ · Instantaneous / ไม่ใช่ AQI':aod?'AOD ไม่มีหน่วย':'0–15 · >15–25 · >25–37.5 · >37.5–75 · >75')+'</span>';
-  const palette=legend.querySelector('.national-palette');if(palette)palette.style.background=view==='smoke'?'linear-gradient(90deg,#e0cfe3,#c0a4ce,#a97fae,#bb6c84,#c25c54,#a83835)':aod?'linear-gradient(90deg,#d2d5ef,#9ea5ce,#cdcf57,#fff000,#ff8a00,#f40000)':'';
-  if(view==='overview'&&smokeOn&&smokeFrame?.concentration_path)legend.insertAdjacentHTML('beforeend','<br><small>ควัน GFAS: ม่วง–แดง · 1/5/15/25/37.5/75 µg/m³ ที่ 2m · แยกจาก CAMS</small>');
-  if(view==='smoke'&&!smoke?.concentration_available)legend.innerHTML='<strong>เส้นทางควัน · ไม่มีมวล</strong>128 เส้นทางตัวแทน · ไม่มีค่าความเข้มข้น';
-  status((frame?'CAMS มีข้อมูลตรงเวลา':'CAMS NoData ณ เวลาที่เลือก')+' · '+(fire?'FIRMS มีข้อมูลรายวัน':'FIRMS NoData')+' · '+(windData?'GFS ตรงเวลา':'Wind NoData')+(view==='smoke'?' · '+smokeNote:''));
-  $('th-source-detail').innerHTML='<p><strong>'+esc(p.title)+'</strong> · หน่วย '+unit+' · valid '+esc(time)+'</p><p>รับข้อมูล '+esc(p.retrieved_at_utc)+' · CAMS native 0.4° / 3h; provider 1h · model cycle ไม่เปิดเผยโดยผู้ให้บริการ</p><p>ET: โมเดลเดิม 200 trees / feature AOD 0.47 รับ CAMS 550 nm ตามที่เจ้าของยอมรับ · experimental spatial / wavelength transfer · ไม่ฝึกใหม่หรือสอบเทียบ</p><p>PM₁ = 0.80 PM₂.₅ − 0.71; PM₀.₁ = 0.14 PM₂.₅ − 0.40 · ค่าติดลบเป็น NoData</p><p>FIRMS: MODIS, NOAA-20, NOAA-21 · UTC acquisition → วันไทย · recent seven-day feeds / เก็บสะสมในเครื่อง · ไม่อ้างว่าครบทุกการเกิดไฟ</p><p>Wind: '+esc(windData?.model_run_time||'NoData')+' · native 0.25° · m/s · U/V ชุดเดียวกับ Rust · ภาพเคลื่อนไหวเร่งเฉพาะการแสดงผล</p><p>OneData snapshot ไม่ครอบคลุมประเทศไทย จึงไม่ขยายสนามลมด้วยการเดาค่า · GFAS เป็นแหล่งมวลแยก ไม่คำนวณจาก FIRMS หรือเชื้อเพลิงควนเคร็ง</p><p>'+esc(smoke?.note||'Smoke concentration ยังไม่พร้อม: ไม่มีผล GFAS ที่ตรวจผ่านตรงเวลา')+'</p>';
-  if(smoke?.gfas_periods?.length)$('th-source-detail').insertAdjacentHTML('beforeend','<p>GFAS: เฉพาะช่วงสังเกตจริง 24 ชม. ล่าสุดที่ใช้ได้ · '+esc(smoke.gfas_periods.map(p=>thai(p.start_utc)+' – '+thai(p.end_utc)).join('; '))+' · ไม่ใช่ควันสะสมจากทุกวันก่อนหน้า</p><p>อ้างอิงชุดควัน '+esc(thai(smoke.reference_time_utc))+' · ใช้สนามลมที่ผูกกับชุดนี้</p>');
-  if(smoke?.refresh_warning){status($('th-status').textContent+' · ควันใช้ชุดที่ตรวจผ่านก่อนหน้า');$('th-source-detail').insertAdjacentHTML('beforeend','<p>'+esc(smoke.refresh_warning)+'</p>');}
-  if(pipelineStatus?.status==='partial'){const names={cams:'CAMS',firms:'FIRMS',gfas:'GFAS',wind:'GFS',smoke:'ควัน'};const retained=Object.entries(pipelineStatus.components||{}).filter(([,v])=>v.status==='retained').map(([k])=>names[k]||k);status($('th-status').textContent+' · ใช้ข้อมูลก่อนหน้าสำหรับ '+retained.join(', '));}
- }
- map.on('click',e=>{const v=wind.sample(e.latlng.lng,e.latlng.lat);$('wind-point-reading').textContent=v?'ลม '+fmt(v.speed)+' m/s · '+fmt(v.direction)+'° · '+thai(time):'NoData ณ จุดและเวลานี้';});
- window.addEventListener('pagehide',()=>{ticket++;clearInterval(playback);wind.destroy();map.remove();},{once:true});
- // Narrow, read-only diagnostics for local acceptance checks.
- window.ThailandPrototype={get state(){return {time,product,pollutant,view,windAvailable:!!windData,airCells:airLayer.getLayers().length,hotspots:fireLayer.getLayers().length};}};
- updateTime();await render();
-}catch(error){status('โหลดต้นแบบไม่สำเร็จ · '+error.message);console.error(error);}
+  const requestedTime = Date.parse(params.get('at'));
+  let time = Number.isFinite(requestedTime) ? new Date(requestedTime) : currentHour();
+  let product = params.get('product') || 'cams_et_pm25';
+  let pollutant = ['pm25', 'pm1', 'pm01'].includes(params.get('pollutant')) ? params.get('pollutant') : 'pm25';
+  let request = 0;
+  let playback = 0;
+
+  const mapCard = $('map-card');
+  const header = document.querySelector('.page-header');
+  const about = $('open-about');
+  const changeArea = document.querySelector('.mode-return');
+  const windPanel = $('map-wind-panel');
+  const layerPanel = $('map-layers-panel');
+  const mapWrap = mapCard.querySelector('.map-wrap');
+  const mapControls = $('map-controls-panel');
+  mapCard.replaceChildren(mapWrap);
+  mapWrap.querySelectorAll('.map-info-stack, #map-air-toggle, #map-air-panel, #map-stations-toggle, #map-stations-panel, .map-hint, #aod-map-legend, .map-navigation-dock').forEach(element => {
+    if (element.classList.contains('map-navigation-dock')) mapWrap.querySelector('.map-floating-tools').append($('map-controls-toggle'));
+    element.remove();
+  });
+  $('main').replaceChildren(header, mapCard);
+  document.querySelector('.sidebar').remove();
+  $('page-title').textContent = 'THAILAND MONITORING';
+  $('view-eyebrow').parentElement.remove();
+  $('open-data-status').remove();
+  about.setAttribute('aria-controls', 'th-about-dialog');
+  about.textContent = 'เกี่ยวกับข้อมูล';
+  changeArea.textContent = 'เปลี่ยนพื้นที่';
+  header.querySelector('.header-actions').prepend(changeArea, about);
+
+  function panelHeading(title, closeLabel) {
+    return '<div class="map-panel-heading"><h2>' + title + '</h2>' +
+      '<button type="button" class="map-panel-close" data-close-map-panel aria-label="' + closeLabel + '">×</button></div>';
+  }
+
+  const timePanel = document.createElement('section');
+  timePanel.id = 'map-time-panel';
+  timePanel.className = 'map-tool-panel th-time-panel';
+  timePanel.setAttribute('aria-label', 'เวลาแสดงผล');
+  timePanel.hidden = true;
+  timePanel.innerHTML = panelHeading('เวลาแสดงผล', 'ปิดตัวเลือกเวลา') + [
+    '<div class="th-panel-content">',
+    '<label class="th-field">วันและเวลาไทย<input id="th-time" type="datetime-local" step="3600" required></label>',
+    '<div class="th-quick"><button type="button" id="th-now">ปัจจุบัน</button><button type="button" id="th-latest">ไฟล่าสุด</button></div>',
+    '<div class="th-player"><div class="th-player-header"><strong id="th-clock-source">CAMS / GFS</strong><time id="th-time-label"></time></div>',
+    '<input id="th-range" type="range" min="0" max="72" value="0" aria-label="ช่วงพยากรณ์ 72 ชั่วโมง">',
+    '<div class="th-range-labels"><span>เริ่มรอบ</span><span>+24</span><span>+48</span><span>+72 ชม.</span></div>',
+    '<div class="th-player-actions"><button type="button" id="th-prev-time" aria-label="ชั่วโมงก่อนหน้า">‹</button>',
+    '<button type="button" id="th-play" aria-label="เล่นลำดับเวลา" aria-pressed="false">▶</button>',
+    '<button type="button" id="th-next-time" aria-label="ชั่วโมงถัดไป">›</button></div>',
+    '<div class="th-forecast-presets" aria-label="ข้ามไปเวลาพยากรณ์">',
+    ...presets.map(lead => '<button type="button" data-lead="' + lead + '" aria-pressed="false">' +
+      (lead === 0 ? 'เริ่มรอบ' : '+' + lead + ' ชม.') + '</button>'),
+    '</div></div><button type="button" id="th-smoke-latest">เปิดชุดควันล่าสุด</button></div>'
+  ].join('');
+  mapWrap.append(timePanel);
+
+  layerPanel.setAttribute('aria-label', 'ชั้นข้อมูล');
+  layerPanel.innerHTML = panelHeading('ชั้นข้อมูล', 'ปิดชั้นข้อมูล') + [
+    '<div class="th-panel-content"><div class="th-toggles">',
+    ...Object.entries(layers).map(([key, layer]) =>
+      '<label class="th-layer-option"><i aria-hidden="true" style="--layer-color:' + layer.color + '"></i><span>' +
+      layer.label + '</span><input id="th-' + key + '" type="checkbox"' + (layer.enabled ? ' checked' : '') + '></label>'),
+    '</div><div class="th-product-options">',
+    '<label class="th-field">ผลิตภัณฑ์ข้อมูล<select id="th-product">',
+    '<option value="cams_et_pm25">CAMS 550 → ET · PM₂.₅</option>',
+    '<option value="cams_direct_pm25">CAMS Direct · PM₂.₅</option>',
+    '<option value="cams_aod550">CAMS · AOD 550 nm</option></select></label>',
+    '<fieldset class="th-particle-picker"><legend>ขนาดฝุ่น</legend>',
+    ...['pm25', 'pm1', 'pm01'].map(key => '<label><input type="radio" name="th-particle" value="' +
+      key + '"' + (pollutant === key ? ' checked' : '') + '><span>' + data.labels[key] + '</span></label>'),
+    '</fieldset></div></div>'
+  ].join('');
+
+  const toolStrip = mapWrap.querySelector('.map-floating-tools');
+  function tool(panelId, title, path) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'map-tool-button th-tool';
+    button.setAttribute('aria-controls', panelId);
+    button.setAttribute('aria-expanded', 'false');
+    button.innerHTML = svg(path) + '<span>' + title + '</span>';
+    return button;
+  }
+  const timeTool = tool(timePanel.id, 'เวลา', 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18');
+  const layerTool = $('map-layers-toggle');
+  layerTool.removeAttribute('aria-label');
+  layerTool.title = 'ชั้นข้อมูล';
+  layerTool.insertAdjacentHTML('beforeend', '<span>ชั้นข้อมูล</span>');
+  const windTool = $('map-wind-toggle');
+  windTool.setAttribute('aria-label', 'ตั้งค่าลม GFS');
+  windTool.title = 'ตั้งค่าลม GFS';
+  windTool.insertAdjacentHTML('beforeend', '<span>ลม</span>');
+  const mapTool = $('map-controls-toggle');
+  mapTool.insertAdjacentHTML('beforeend', '<span>แผนที่</span>');
+  toolStrip.replaceChildren(layerTool, timeTool, windTool, mapTool);
+
+  const summary = document.createElement('details');
+  summary.className = 'th-map-summary';
+  summary.open = !matchMedia('(max-width: 680px)').matches;
+  summary.innerHTML = '<summary>สรุปบนแผนที่</summary><div id="th-metrics"></div>';
+  mapWrap.append(summary);
+  const footer = document.createElement('div');
+  footer.className = 'th-map-footer';
+  footer.innerHTML = '<div id="th-status" role="status">กำลังโหลดข้อมูล…</div><div id="th-legend"></div>';
+  mapCard.append(footer);
+  $('main').insertAdjacentHTML('beforeend',
+    '<section class="th-chart"><h2>จุดความร้อนรายวันในประเทศไทย</h2>' +
+    '<p id="th-chart-readout">เลือกจุดบนกราฟเพื่อดูวันนั้นบนแผนที่</p>' +
+    '<div id="th-fire-chart" class="th-plot" aria-label="จำนวนจุดความร้อน FIRMS รายวันในประเทศไทย"></div></section>');
+  document.body.insertAdjacentHTML('beforeend',
+    '<dialog id="th-about-dialog" aria-labelledby="th-about-title"><form method="dialog">' +
+    '<h2 id="th-about-title">เกี่ยวกับข้อมูล</h2><button aria-label="ปิดเกี่ยวกับข้อมูล">×</button></form>' +
+    '<div id="th-source-detail">กำลังโหลดแหล่งข้อมูล…</div></dialog>');
+  const dialog = $('th-about-dialog');
+  about.onclick = () => dialog.showModal();
+  dialog.addEventListener('close', () => {
+    about.setAttribute('aria-expanded', 'false');
+    about.focus();
+  });
+  about.addEventListener('click', () => about.setAttribute('aria-expanded', 'true'));
+
+  const panels = [layerTool, timeTool, windTool, mapTool];
+  function showPanel(active) {
+    for (const button of panels) {
+      const open = button === active;
+      button.setAttribute('aria-expanded', String(open));
+      $(button.getAttribute('aria-controls')).hidden = !open;
+    }
+  }
+  for (const button of panels) {
+    const panel = $(button.getAttribute('aria-controls'));
+    function closePanel() { showPanel(); button.focus(); }
+    button.onclick = () => showPanel(panel.hidden ? button : null);
+    panel.querySelector('[data-close-map-panel]').onclick = closePanel;
+    panel.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.stopPropagation(); closePanel(); }
+    });
+  }
+
+  $('map').setAttribute('aria-label', 'แผนที่ประเทศไทยและเอเชียตะวันออกเฉียงใต้');
+  $('fit-map').querySelector('span').textContent = 'กลับประเทศไทย';
+  mapControls.querySelector('.map-navigation').insertAdjacentHTML('afterbegin',
+    '<button type="button" id="th-locate">' + svg('M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0ZM12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z') +
+    '<span>ตำแหน่งฉัน</span></button>');
+  $('basemap-grid').parentElement.insertAdjacentHTML('afterend',
+    '<label class="th-relief"><input type="checkbox" id="th-relief" disabled>เงาภูมิประเทศ · Natural Terrain</label>' +
+    '<p id="th-location-status" role="status"></p>');
+
+  const map = PlatformMapCore.create('map');
+  // Scrolling the page over the map should not zoom it. Zoom buttons and pinch remain available.
+  map.scrollWheelZoom.disable();
+  const airPane = map.createPane('th-air-surface');
+  airPane.style.zIndex = '325';
+  airPane.style.pointerEvents = 'none';
+  const mapLayers = Object.fromEntries(['air', 'fire', 'tracks', 'surface'].map(key => [key, L.layerGroup().addTo(map)]));
+  let reliefMap;
+  let locationMarker;
+  let locationAccuracy;
+  function applyRelief() {
+    if (!reliefMap) return;
+    for (const layer of reliefMap.getStyle()?.layers || []) {
+      if (['hillshade', 'color-relief'].includes(layer.type) || layer.id === 'ocean-relief') {
+        reliefMap.setLayoutProperty(layer.id, 'visibility', $('th-relief').checked ? 'visible' : 'none');
+      }
+    }
+  }
+  $('th-relief').onchange = applyRelief;
+  $('th-locate').onclick = () => {
+    const label = $('th-location-status');
+    if (!navigator.geolocation) { label.textContent = 'เบราว์เซอร์นี้ไม่รองรับการระบุตำแหน่ง'; return; }
+    $('th-locate').disabled = true;
+    label.textContent = 'กำลังระบุตำแหน่ง…';
+    navigator.geolocation.getCurrentPosition(({coords}) => {
+      const point = [coords.latitude, coords.longitude];
+      locationMarker?.remove();
+      locationAccuracy?.remove();
+      locationAccuracy = L.circle(point, {radius: coords.accuracy, color: '#1d719b', weight: 1, fillOpacity: .15, interactive: false}).addTo(map);
+      locationMarker = L.circleMarker(point, {radius: 8, color: '#fff', weight: 3, fillColor: '#176a95', fillOpacity: 1})
+        .bindPopup('ตำแหน่งปัจจุบัน · คลาดเคลื่อนประมาณ ' + number.format(coords.accuracy) + ' เมตร').addTo(map);
+      map.setView(point, 11);
+      label.textContent = 'แสดงตำแหน่งปัจจุบันแล้ว';
+      $('th-locate').disabled = false;
+      showPanel();
+    }, error => {
+      label.textContent = error.code === 1 ? 'กรุณาอนุญาตตำแหน่งในการตั้งค่าเบราว์เซอร์' : 'หาตำแหน่งไม่สำเร็จ กรุณาลองอีกครั้ง';
+      $('th-locate').disabled = false;
+    }, {timeout: 12000, maximumAge: 60000});
+  };
+
+  const cache = new Map();
+  function read(path) {
+    if (cache.has(path)) return cache.get(path);
+    const pending = (async () => {
+      const response = await fetch('data/thailand/' + path, {signal: AbortSignal.timeout(30000)});
+      if (!response.ok) throw new Error(path + ': HTTP ' + response.status);
+      let bytes = await response.arrayBuffer();
+      if (bytes.byteLength > 28 * 1024 * 1024) throw new Error('ไฟล์ข้อมูลเกินขนาดที่รองรับ');
+      if (new Uint8Array(bytes)[0] === 31) {
+        bytes = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      }
+      return JSON.parse(new TextDecoder().decode(bytes));
+    })();
+    cache.set(path, pending);
+    if (cache.size > 20) cache.delete(cache.keys().next().value);
+    pending.catch(() => { if (cache.get(path) === pending) cache.delete(path); });
+    return pending;
+  }
+  const optional = path => read(path).catch(() => null);
+
+  function legendRow(title, colors, ranges, labels = []) {
+    return '<section><h3>' + title + '</h3><ul class="th-bands" style="--band-count:' + colors.length + '">' +
+      colors.map((color, i) => '<li style="--swatch:' + color + '"><i aria-hidden="true">' +
+        (labels.length ? ['☺', '☺', '–', '⌢', '☹'][i] : '') + '</i><div>' +
+        (labels[i] ? '<span>' + labels[i] + '</span>' : '') + '<strong>' + escape(ranges[i]) + '</strong></div></li>').join('') +
+      '</ul></section>';
+  }
+  function ranges(breaks) {
+    return [...breaks.map((end, i) => (i ? '>' + breaks[i - 1] : '0') + '–' + end), '>' + breaks.at(-1)];
+  }
+  function updateLegend(kind, frame) {
+    let html = '';
+    if (layers.air.enabled) {
+      const isAod = kind === 'aod550';
+      html = legendRow('ความเข้มข้น ' + data.labels[kind] + (isAod ? ' · ไม่มีหน่วย' : ' · µg/m³'),
+        isAod ? data.aodPalette : data.palette, ranges(data.breaks[kind]), kind === 'pm25' ? pm25Labels : []);
+      if (kind === 'pm25') html += '<p>ชื่อระดับอ้างอิงเกณฑ์ PM₂.₅ เฉลี่ย 24 ชม. สีบนแผนที่ใช้ค่าประมาณรายชั่วโมง</p>';
+    }
+    if (layers.surface.enabled && frame?.concentration_path) {
+      html += legendRow('ควัน PM₂.₅ จาก GFAS · ระดับ 2 เมตร · µg/m³', smokeColors,
+        ['1–5', '5–15', '15–25', '25–37.5', '37.5–75', '≥75']);
+    }
+    $('th-legend').innerHTML = html;
+    $('th-legend').hidden = !html;
+  }
+
+  try {
+    const [boundary, air, grid, fireIndex, windIndex, smoke, pipelineStatus] = await Promise.all([
+      read('boundary.geojson'), read('cams.json.gz'), read('cams-grid.geojson.gz'),
+      read('fire/index.json'), read('wind/index.json'), optional('smoke/manifest.json'), optional('status.json')
+    ]);
+    const windFields = Promise.all(windIndex.runs.map(run => optional(run.path))).then(fields => fields.filter(Boolean));
+    const smokeWindFields = smoke?.wind_paths?.length
+      ? Promise.all(smoke.wind_paths.map(path => optional('smoke/' + path))).then(fields => fields.filter(Boolean))
+      : windFields;
+    const boundaryLayer = L.geoJSON(boundary, {
+      style: {color: '#247259', weight: 1.5, dashArray: '5 4', fill: true, fillOpacity: 0}
+    }).addTo(map);
+    const bounds = boundaryLayer.getBounds();
+    map.fitBounds(bounds, {padding: [18, 18]});
+    PlatformMapControls.attach(map, {
+      fitBounds: () => bounds,
+      toast: message => { $('th-status').textContent = message; },
+      placeFloatingPanels: false,
+      onBasemapChange(gl, id) {
+        reliefMap = id === 'natural' ? gl : null;
+        $('th-relief').disabled = !reliefMap;
+        applyRelief();
+      }
+    });
+    const wind = GFSWind.attach(map, null);
+    wind.mountControls(windPanel);
+    $('wind-source').closest('label').hidden = true;
+    $('show-wind').checked = layers.wind.enabled;
+    $('wind-opacity').oninput = () => wind.setOpacity(Number($('wind-opacity').value));
+    let windData = null;
+
+    const projection = proj4('EPSG:4326', '+proj=aeqd +lat_0=13 +lon_0=101 +datum=WGS84 +units=m');
+    const cells = grid.features.map(({properties: p}) => {
+      const [x, y] = projection.forward([p.longitude, p.latitude]);
+      return {id: p.grid_id, area: p.overlap_m2, x, y};
+    });
+    const surfaces = new Map();
+    let pointSampler = null;
+    let pointPopup = null;
+    const forecastAnchor = () => Date.parse(smokeClock && smoke ? smoke.reference_time_utc : windIndex.reference_time_utc);
+    if (smokeClock && smoke && !Number.isFinite(requestedTime)) time = new Date(smoke.reference_time_utc);
+    const fireDays = fireIndex.days
+      .filter(day => Number.isInteger(day.national_count) && day.national_count > 0)
+      .sort((left, right) => left.date.localeCompare(right.date));
+    const fireByDate = new Map(fireIndex.days.map(day => [day.date, day]));
+    $('th-product').value = Object.hasOwn(air.products, product) ? product : 'cams_et_pm25';
+    product = $('th-product').value;
+    $('th-smoke-latest').disabled = !smoke;
+    $('th-latest').disabled = !fireDays.length;
+
+    function syncTime() {
+      const offset = (+time - forecastAnchor()) / hour;
+      const inRange = offset >= 0 && offset <= 72;
+      const range = $('th-range');
+      range.value = String(Math.max(0, Math.min(72, offset)));
+      range.disabled = !inRange;
+      range.style.setProperty('--progress', (range.value / 72 * 100) + '%');
+      range.setAttribute('aria-valuetext', inRange ? '+' + offset + ' ชั่วโมง' : 'อยู่นอกช่วงพยากรณ์');
+      $('th-time').value = new Date(+time + 7 * hour).toISOString().slice(0, 16);
+      $('th-time-label').dateTime = time.toISOString();
+      $('th-time-label').textContent = dateTime.format(time);
+      $('th-clock-source').textContent = smokeClock && smoke ? 'รอบควัน GFAS / GFS' : 'รอบ CAMS / GFS';
+      for (const button of timePanel.querySelectorAll('[data-lead]')) {
+        button.setAttribute('aria-pressed', String(offset === Number(button.dataset.lead)));
+      }
+    }
+
+    function loadSelection() {
+      const url = new URL(location.href);
+      url.searchParams.set('at', time.toISOString());
+      url.searchParams.set('product', product);
+      url.searchParams.set('pollutant', pollutant);
+      url.searchParams.set('layers', Object.keys(layers).filter(key => layers[key].enabled).join(','));
+      url.hash = smokeClock ? 'smoke' : layers.air.enabled ? 'overview' : 'fire';
+      history.replaceState(null, '', url);
+      void render();
+    }
+    function setTime(value) {
+      const next = new Date(value);
+      if (!Number.isFinite(+next)) { syncTime(); return; }
+      time = next;
+      loadSelection();
+    }
+    function play(on) {
+      clearInterval(playback);
+      playback = on ? setInterval(() => {
+        if (document.hidden) return;
+        const lead = (+time - forecastAnchor()) / hour;
+        const next = lead >= 0 && lead < 72 ? Math.floor(lead) + 1 : 0;
+        setTime(forecastAnchor() + next * hour);
+      }, 1750) : 0;
+      $('th-play').setAttribute('aria-pressed', String(on));
+      $('th-play').setAttribute('aria-label', on ? 'พักการเล่นเวลา' : 'เล่นลำดับเวลา');
+      $('th-play').textContent = on ? 'Ⅱ' : '▶';
+    }
+
+    function changeLayer(key, on) {
+      layers[key].enabled = on;
+      $('th-' + key).checked = on;
+      if (key === 'wind') $('show-wind').checked = on;
+    }
+    function selectFire(date) {
+      play(false);
+      smokeClock = false;
+      changeLayer('fire', true);
+      const endOfDay = Date.parse(date + 'T23:00:00+07:00');
+      setTime(Math.min(endOfDay, +currentHour()));
+    }
+    $('th-time').onchange = () => { play(false); setTime($('th-time').value + ':00+07:00'); };
+    $('th-now').onclick = () => { play(false); smokeClock = false; setTime(currentHour()); };
+    $('th-latest').onclick = () => selectFire(fireDays.at(-1).date);
+    $('th-smoke-latest').onclick = () => {
+      play(false);
+      smokeClock = true;
+      changeLayer('tracks', true);
+      changeLayer('surface', true);
+      setTime(smoke.reference_time_utc);
+    };
+    $('th-prev-time').onclick = () => { play(false); setTime(+time - hour); };
+    $('th-next-time').onclick = () => { play(false); setTime(+time + hour); };
+    $('th-range').oninput = () => { play(false); setTime(forecastAnchor() + Number($('th-range').value) * hour); };
+    $('th-play').onclick = () => play(!playback);
+    for (const button of timePanel.querySelectorAll('[data-lead]')) {
+      button.onclick = () => { play(false); setTime(forecastAnchor() + Number(button.dataset.lead) * hour); };
+    }
+    $('th-product').onchange = () => { product = $('th-product').value; changeLayer('air', true); loadSelection(); };
+    for (const input of layerPanel.querySelectorAll('[name="th-particle"]')) {
+      input.onchange = () => { pollutant = input.value; changeLayer('air', true); loadSelection(); };
+    }
+    for (const key of Object.keys(layers)) {
+      $('th-' + key).onchange = event => { changeLayer(key, event.target.checked); loadSelection(); };
+    }
+    $('show-wind').onchange = event => { changeLayer('wind', event.target.checked); loadSelection(); };
+
+    const plot = $('th-fire-chart');
+    const defaultReadout = 'เลือกจุดบนกราฟเพื่อดูวันนั้นบนแผนที่';
+    let chartWidth = 0;
+    function drawChart() {
+      if (chartWidth === plot.clientWidth) return;
+      chartWidth = plot.clientWidth;
+      DropLineChart.render(plot, fireDays.map(day => ({date: day.date, value: day.national_count})), {
+        unit: 'จุด', color: '#b8652e', selectedDate: data.thaiDay(time), format: value => number.format(value),
+        dateText: date => dateOnly.format(new Date(date + 'T12:00:00+07:00')), onSelect: selectFire,
+        onInspect: description => { $('th-chart-readout').textContent = description; },
+        emptyMessage: 'ยังไม่มีวันที่ตรวจพบจุดความร้อนในประเทศไทย'
+      });
+    }
+    const chartObserver = new ResizeObserver(drawChart);
+    chartObserver.observe(plot);
+    drawChart();
+
+    async function paintAir(job, frame, kind, samples) {
+      pointSampler = null;
+      if (!layers.air.enabled || !frame) { mapLayers.air.clearLayers(); return false; }
+      // IDW in metres. Bound interpolation to nearby source cells.
+      const sample = KKIDW.createSampler(samples);
+      if (!sample) { mapLayers.air.clearLayers(); return false; }
+      const supported = (x, y) => {
+        const result = sample(x, y);
+        return result.distance <= 100000 ? result : {value: null};
+      };
+      const key = product + '|' + kind + '|' + frame.valid_time_utc;
+      let rendered = surfaces.get(key);
+      if (!rendered) {
+        mapLayers.air.clearLayers();
+        const colors = kind === 'aod550' ? data.aodPalette : data.palette;
+        const rgb = new Map(colors.map(color => [color, [1, 3, 5].map(start => parseInt(color.slice(start, start + 2), 16))]));
+        rendered = await KKSurface.render(boundary, bounds, supported, projection, () => job !== request,
+          value => rgb.get(data.color(value, kind)), 4000);
+      }
+      if (!rendered || job !== request) return false;
+      if (surfaces.size >= 6) surfaces.delete(surfaces.keys().next().value);
+      surfaces.set(key, rendered);
+      mapLayers.air.clearLayers();
+      L.imageOverlay(rendered.url, bounds, {pane: 'th-air-surface', opacity: .62, interactive: false, className: 'th-idw-surface'})
+        .addTo(mapLayers.air);
+      pointSampler = supported;
+      return true;
+    }
+
+    boundaryLayer.on('click', event => {
+      if (!pointSampler) return;
+      const [x, y] = projection.forward([event.latlng.lng, event.latlng.lat]);
+      const {value} = pointSampler(x, y);
+      const kind = product === 'cams_aod550' ? 'aod550' : pollutant;
+      const unit = kind === 'aod550' ? '' : ' µg/m³';
+      pointPopup = L.popup().setLatLng(event.latlng)
+        .setContent('<strong>' + data.labels[kind] + ' · CAMS / IDW</strong><br>' +
+          (Number.isFinite(value) ? number.format(value) + unit : 'ไม่มีข้อมูลใกล้ตำแหน่งนี้') +
+          '<br><small>' + dateTime.format(time) + '</small>').openOn(map);
+    });
+    map.on('click', event => {
+      if (panels.some(button => button.getAttribute('aria-expanded') === 'true')) showPanel();
+      const value = wind.sample(event.latlng.lng, event.latlng.lat);
+      $('wind-point-reading').textContent = value
+        ? 'ลม ' + number.format(value.speed) + ' m/s · ' + number.format(value.direction) + '°'
+        : 'ไม่มีข้อมูลลม ณ จุดและเวลานี้';
+    });
+    map.on('unload', () => { request++; play(false); chartObserver.disconnect(); wind.destroy(); });
+    window.addEventListener('pagehide', event => { if (!event.persisted) map.remove(); else play(false); }, {once: true});
+
+    async function render() {
+      const job = ++request;
+      pointPopup?.remove();
+      syncTime();
+      const day = data.thaiDay(time);
+      DropLineChart.select(plot, day);
+      const chartDay = fireByDate.get(day);
+      $('th-chart-readout').textContent = chartDay?.national_count > 0
+        ? dateOnly.format(time) + ' · ' + number.format(chartDay.national_count) + ' จุด' : defaultReadout;
+      const selectedProduct = air.products[product];
+      const frame = UnifiedModel.frame(selectedProduct.frames, time, true);
+      const aod = product === 'cams_aod550';
+      const kind = aod ? 'aod550' : pollutant;
+      const unit = aod ? 'ไม่มีหน่วย' : 'µg/m³';
+      for (const field of layerPanel.querySelectorAll('[name="th-particle"]')) field.disabled = aod;
+      const sourceValues = new Map(frame?.cells || []);
+      const samples = cells.map(cell => {
+        const raw = sourceValues.get(cell.id);
+        return {...cell, value: aod ? raw : data.concentration(raw, pollutant)};
+      }).filter(cell => Number.isFinite(cell.value) && cell.value >= 0);
+      const totalArea = samples.reduce((sum, cell) => sum + cell.area, 0);
+      const mean = totalArea ? samples.reduce((sum, cell) => sum + cell.area * cell.value, 0) / totalArea : null;
+      const smokeFrame = smoke?.frames.find(item => Date.parse(item.valid_time_utc) === +time);
+      const frameTime = new Date(time);
+      for (const key of ['fire', 'tracks', 'surface']) mapLayers[key].clearLayers();
+
+      $('th-status').textContent = dateTime.format(time) + ' · กำลังโหลดชั้นข้อมูล';
+      updateLegend(kind, smokeFrame);
+      const values = await Promise.allSettled([
+        paintAir(job, frame, kind, samples),
+        chartDay ? optional(chartDay.path) : null,
+        layers.tracks.enabled && smokeFrame?.trajectory_path ? optional('smoke/' + smokeFrame.trajectory_path) : null,
+        layers.surface.enabled && smokeFrame?.concentration_path ? optional('smoke/' + smokeFrame.concentration_path) : null,
+        smokeClock ? smokeWindFields : windFields
+      ]);
+      if (job !== request) return;
+      const [hasAir, fire, tracks, surface, winds] = values.map(result => result.status === 'fulfilled' ? result.value : null);
+      const national = fire ? UnifiedModel.visibleFire(fire.features, frameTime, day) : [];
+      const detections = fire && smokeClock ? UnifiedModel.visibleFire(fire.features, frameTime, day, true) : national;
+      if (layers.fire.enabled) {
+        for (const feature of detections) {
+          const [lon, lat] = feature.geometry.coordinates;
+          const props = feature.properties;
+          L.circleMarker([lat, lon], {radius: 3.5, weight: .7, color: '#fff', fillColor: '#c56a2c', fillOpacity: .9})
+            .bindPopup('<strong>FIRMS · ' + escape(props.satellite) + '</strong><br>' + escape(dateTime.format(new Date(props.acquired_utc))) +
+              '<br>FRP ' + (Number.isFinite(props.frp_mw) ? number.format(props.frp_mw) : '—') + ' MW')
+            .addTo(mapLayers.fire);
+        }
+      }
+      if (tracks) L.geoJSON(tracks, {
+        style: {color: '#726bb2', weight: 1.3, opacity: .55},
+        onEachFeature: (feature, layer) => layer.bindPopup('เส้นทางควัน FIRMS · ' + escape(feature.properties.source_id))
+      }).addTo(mapLayers.tracks);
+      if (surface) L.geoJSON(surface, {
+        style: feature => ({color: '#986260', weight: .4, fillOpacity: .5, fillColor: smokeColors[feature.properties.concentration_band - 1]}),
+        onEachFeature: (feature, layer) => {
+          const p = feature.properties;
+          layer.bindPopup('<strong>ควัน PM₂.₅ จาก GFAS · ระดับ 2 เมตร</strong><br>' +
+            escape(p.concentration_lower_ugm3) + '–' + escape(p.concentration_upper_ugm3 ?? 'ขึ้นไป') +
+            ' µg/m³<br><small>ค่าเฉลี่ยเซลล์ 5 กม. ณ ' + dateTime.format(frameTime) + '</small>');
+        }
+      }).addTo(mapLayers.surface);
+      mapLayers.fire.eachLayer(layer => layer.bringToFront());
+
+      const pool = winds || [];
+      const selectedWind = GFSWind.choose({
+        time: frameTime, bounds: (smokeClock ? UnifiedModel.domains.regional : UnifiedModel.domains.thailand).bounds,
+        forecast: pool.at(-1), archives: pool.slice(0, -1)
+      });
+      if (selectedWind.data !== windData) {
+        windData = selectedWind.data;
+        wind.setData(windData);
+      }
+      wind.setTime(frameTime);
+      wind.toggle(layers.wind.enabled);
+      $('wind-time-status').textContent = windData ? 'GFS · ' + dateTime.format(frameTime) : 'ไม่มีข้อมูลลมตรงเวลา';
+      $('wind-source-caption').textContent = windData && layers.wind.enabled ? 'NOAA GFS · 10 เมตร' : '';
+
+      const metric = (title, value, sub, color) => '<div class="th-metric"><i aria-hidden="true" style="--swatch:' +
+        color + '"></i><div><span>' + title + '</span><strong>' + value + '</strong><small>' + sub + '</small></div></div>';
+      $('th-metrics').innerHTML =
+        metric(data.labels[kind] + ' · เฉลี่ยประเทศไทย', mean === null ? 'ไม่มีข้อมูล' : number.format(mean) + ' ' + unit,
+          product === 'cams_et_pm25' ? 'CAMS 550 → ET' : escape(selectedProduct.title), data.color(mean, kind) || '#9ba9a2') +
+        metric('จุดความร้อนในประเทศไทย', fire ? number.format(national.length) + ' จุด' : 'ไม่มีข้อมูล',
+          'FIRMS · ถึงเวลาที่เลือก', '#cc753a');
+
+      const availability = [
+        layers.air.enabled && (hasAir ? 'CAMS · IDW' : 'ฝุ่น · ไม่มีข้อมูลตรงเวลา'),
+        layers.fire.enabled && (fire ? 'FIRMS' : 'FIRMS · ไม่มีข้อมูลของวันนี้'),
+        layers.wind.enabled && (windData ? 'ลม GFS' : 'ลม · ไม่มีข้อมูลตรงเวลา'),
+        layers.tracks.enabled && (tracks ? 'เส้นทางควัน' : 'เส้นทางควัน · ไม่มีข้อมูลตรงเวลา'),
+        layers.surface.enabled && (surface ? 'ควัน GFAS · แบบจำลองทดลอง' : 'ควัน GFAS · ไม่มีข้อมูลตรงเวลา')
+      ].filter(Boolean);
+      $('th-status').textContent = [dateTime.format(frameTime), ...availability].join(' · ');
+      $('th-source-detail').innerHTML =
+        '<h3>ฝุ่นจาก CAMS</h3><p>' + escape(selectedProduct.title) + ' · รับข้อมูล ' + escape(selectedProduct.retrieved_at_utc) +
+        ' · เวลาที่เลือก ' + dateTime.format(frameTime) + '</p>' +
+        '<p>ผืนสีใช้ IDW กำลัง 2 จากศูนย์กลางกริด CAMS 0.4° สูงสุด 12 จุด แสดงเฉพาะในขอบเขตประเทศไทยและภายใน 100 กม. จากกริดที่มีค่า ระยะตัวอย่างผืนสีประมาณ 4 กม. ค่าเฉลี่ยประเทศถ่วงพื้นที่จากกริดต้นทาง</p>' +
+        '<p>CAMS AOD 550 → Extra Trees เดิมเป็นการประยุกต์โมเดลทดลอง PM₁ และ PM₀.₁ ใช้สมการเดิม ช่วงสีของสองขนาดนี้ใช้แสดงความเข้มข้น ชื่อระดับ PM₂.₅ อ้างอิง <a href="https://www.pcd.go.th/wp-content/uploads/2025/08/pcdnew-2025-08-01_07-12-19_226372.pdf#page=48" target="_blank" rel="noopener">เกณฑ์ 24 ชม. ของกรมควบคุมมลพิษ</a></p>' +
+        '<h3>จุดความร้อนและลม</h3><p>FIRMS · MODIS, NOAA-20, NOAA-21 · นับตามวันไทยถึงเวลาที่เลือก กราฟแสดงยอดเต็มวันเฉพาะวันที่ตรวจพบไฟ</p>' +
+        '<p>NOAA GFS · ลม 10 เมตร · กริด 0.25° · รอบ ' + escape(windData?.model_run_time) + '</p>' +
+        '<h3>ควันไฟป่า</h3><p>' + escape(smoke?.note || 'ยังไม่มีผล GFAS ตรงเวลา') + '</p>' +
+        (smoke?.gfas_periods?.length ? '<p>ช่วงปล่อยที่ใช้จาก GFAS: ' +
+          smoke.gfas_periods.map(period => dateTime.format(new Date(period.start_utc)) + ' – ' + dateTime.format(new Date(period.end_utc))).join(', ') +
+          ' · เริ่มพยากรณ์ ' + dateTime.format(new Date(smoke.reference_time_utc)) + '</p>' : '') +
+        (smoke?.refresh_warning ? '<p>' + escape(smoke.refresh_warning) + '</p>' : '') +
+        (pipelineStatus?.status === 'partial' ? '<p>อัปเดตบางส่วน · คงข้อมูลชุดก่อนสำหรับ ' +
+          escape(Object.entries(pipelineStatus.components || {}).filter(([, v]) => v.status === 'retained').map(([k]) => k).join(', ')) + '</p>' : '');
+    }
+    await render();
+  } catch (error) {
+    $('th-status').textContent = 'โหลดข้อมูลไม่สำเร็จ · ' + error.message;
+    console.error(error);
+  }
 })();

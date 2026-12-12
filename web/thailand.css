@@ -1,0 +1,276 @@
+/* Map-first dashboard. All styling applies only to Thailand mode. */
+html[data-platform-mode="thailand"] {
+  --th-green: #246950;
+  --th-soft: color-mix(in srgb, var(--surface) 90%, var(--th-green));
+  --th-border: var(--outline, #d8e3dc);
+}
+[data-platform-mode="thailand"] #main {
+  width: min(100%, 1600px);
+  margin: 0 auto;
+  padding: 18px clamp(14px, 3vw, 38px) 28px;
+  min-width: 0;
+}
+[data-platform-mode="thailand"] .page-header {
+  min-height: 52px;
+  gap: 10px;
+  padding: 0;
+  margin: 0 0 12px;
+  align-items: center;
+}
+[data-platform-mode="thailand"] .page-header h1 {
+  font-size: clamp(1.05rem, 2.2vw, 1.85rem);
+  line-height: 1.2;
+  letter-spacing: .018em;
+}
+[data-platform-mode="thailand"] .page-header .header-meta { min-width: 0; }
+[data-platform-mode="thailand"] .header-actions { align-items: center; gap: 6px; }
+[data-platform-mode="thailand"] .header-actions :is(.mode-return, #open-about) {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--th-border);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+  font: 600 .85rem var(--font);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+[data-platform-mode="thailand"] .current-clock { display: none; }
+[data-platform-mode="thailand"] #map-card { border-radius: 16px; background: var(--surface); }
+[data-platform-mode="thailand"] .map-wrap { height: clamp(470px, 71svh, 930px); }
+[data-platform-mode="thailand"] #map { height: 100%; }
+[data-platform-mode="thailand"] #map-card.expanded .map-wrap { height: auto; }
+[data-platform-mode="thailand"] #map-card.expanded .th-map-footer { display: none; }
+
+[data-platform-mode="thailand"] .map-floating-tools {
+  display: flex;
+  visibility: visible;
+  gap: 5px;
+  right: 12px;
+  top: 12px;
+  padding: 5px;
+  background: var(--surface);
+  border: 1px solid var(--th-border);
+  border-radius: 12px;
+  box-shadow: 0 3px 16px #16383126;
+}
+[data-platform-mode="thailand"] :is(.map-floating-tools .map-tool-button, .map-floating-tools #map-layers-toggle) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-height: 40px;
+  height: auto;
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 9px;
+  gap: 6px;
+  box-shadow: none;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 .8rem var(--font);
+}
+[data-platform-mode="thailand"] .map-floating-tools .map-tool-button[aria-expanded="true"],
+[data-platform-mode="thailand"] .map-floating-tools .map-tool-button:hover { background: var(--th-soft); }
+[data-platform-mode="thailand"] .map-floating-tools svg { width: 19px; height: 19px; flex: none; }
+[data-platform-mode="thailand"] .map-tool-panel {
+  top: 73px;
+  right: 12px;
+  width: 328px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 90px);
+  z-index: 750;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+}
+[data-platform-mode="thailand"] .map-tool-panel[hidden] { display: none !important; }
+[data-platform-mode="thailand"] .map-tool-panel .map-panel-heading h2 { font-size: 1.08rem; margin: 0; }
+[data-platform-mode="thailand"] .map-controls-body { max-height: none; }
+.th-panel-content { display: grid; gap: 12px; }
+.th-panel-content button, .th-field :is(select, input) {
+  min-height: 40px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--th-border);
+  border-radius: 8px;
+  padding: 6px 9px;
+  font: inherit;
+}
+.th-panel-content button { cursor: pointer; }
+.th-panel-content button:disabled { opacity: .65; cursor: default; }
+.th-field { display: grid; gap: 4px; font-weight: 600; }
+.th-field :is(select, input) { width: 100%; min-width: 0; }
+.th-toggles { display: grid; gap: 5px; }
+.th-layer-option {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 5px 9px;
+  border: 1px solid var(--th-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.th-layer-option:has(:checked) { background: var(--th-soft); }
+.th-layer-option i { width: 9px; height: 9px; border-radius: 3px; background: var(--layer-color); }
+.th-layer-option input, .th-relief input { width: 17px; height: 17px; accent-color: var(--th-green); }
+.th-product-options { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--th-border); }
+.th-particle-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.th-particle-picker legend { margin-bottom: 5px; font-weight: 600; }
+.th-particle-picker label { position: relative; display: grid; }
+.th-particle-picker input { position: absolute; opacity: 0; }
+.th-particle-picker span {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  border: 1px solid var(--th-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.th-particle-picker input:checked + span { background: var(--th-soft); border-color: var(--th-green); font-weight: 700; }
+.th-particle-picker input:focus-visible + span { outline: 2px solid var(--th-green); outline-offset: 2px; }
+.th-particle-picker input:disabled + span { opacity: .5; cursor: default; }
+.th-quick, .th-player-actions, .th-forecast-presets { display: grid; gap: 5px; }
+.th-quick { grid-template-columns: 1fr 1fr; }
+.th-player {
+  border-radius: 12px;
+  padding: 10px;
+  background: var(--th-soft);
+  border: 1px solid var(--th-border);
+}
+.th-player-header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.th-player-header time { text-align: end; }
+#th-range {
+  display: block;
+  width: 100%;
+  height: 24px;
+  margin: 8px 0 0;
+  accent-color: var(--th-green);
+  cursor: pointer;
+}
+#th-range::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--th-green) var(--progress, 0%), var(--th-border) var(--progress, 0%));
+  border-radius: 20px;
+}
+#th-range:disabled { opacity: .45; cursor: default; }
+.th-range-labels { display: flex; justify-content: space-between; font-size: .7rem; color: var(--text-soft); }
+.th-player-actions { grid-template-columns: repeat(3, 42px); justify-content: center; margin: 8px 0; }
+.th-player-actions button { min-height: 42px; padding: 0; border-radius: 50%; font-size: 1.2rem; }
+#th-play { background: #246950; color: white; font-size: .9rem; }
+.th-forecast-presets { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.th-forecast-presets button { min-height: 34px; padding: 3px 2px; font-size: .7rem; }
+.th-forecast-presets button[aria-pressed="true"] { border-color: var(--th-green); font-weight: 700; }
+#th-smoke-latest { background: var(--th-soft); font-weight: 600; }
+.th-relief { display: flex; align-items: center; gap: 8px; padding: 10px 0 0; }
+.th-relief:has(:disabled) { opacity: .65; }
+#th-location-status { margin: 5px 0 0; }
+
+.th-map-summary {
+  position: absolute;
+  z-index: 680;
+  right: 12px;
+  top: 73px;
+  width: 213px;
+  max-width: calc(100% - 24px);
+  border: 1px solid var(--th-border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 3px 16px #16383122;
+}
+.th-map-summary summary { padding: 8px 11px; cursor: pointer; font-size: .8rem; font-weight: 700; }
+[data-platform-mode="thailand"] .map-wrap:has(.map-tool-panel:not([hidden])) .th-map-summary { visibility: hidden; }
+.th-metric { display: flex; gap: 8px; align-items: flex-start; padding: 8px 11px; border-top: 1px solid var(--th-border); }
+.th-metric i { flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: var(--swatch); }
+.th-metric :is(span, strong, small) { display: block; }
+.th-metric span, .th-metric small { color: var(--text-soft); font-size: .73rem; }
+.th-metric strong { font-size: 1.16rem; line-height: 1.35; }
+.th-map-footer { padding: 10px 14px 14px; }
+#th-status, #th-legend p { font-size: .78rem; color: var(--text-soft); }
+#th-legend section { margin-top: 9px; }
+#th-legend h3 { font-size: .88rem; margin: 0 0 6px; }
+#th-legend p { margin: 5px 0 0; }
+.th-bands {
+  display: grid;
+  grid-template-columns: repeat(var(--band-count), minmax(62px, 1fr));
+  gap: 6px;
+  list-style: none;
+  padding: 0 0 3px;
+  margin: 0;
+  overflow-x: auto;
+}
+.th-bands li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--swatch) 62%, var(--th-border));
+  background: color-mix(in srgb, var(--swatch) 20%, var(--surface));
+  font-size: .77rem;
+  line-height: 1.4;
+}
+.th-bands span, .th-bands strong { display: block; }
+.th-bands i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  background: var(--swatch);
+  color: #193a34;
+  font-style: normal;
+}
+.th-bands i:empty { width: 9px; height: 9px; }
+.th-chart {
+  margin-top: 12px;
+  min-width: 0;
+  padding: 12px 15px;
+  background: var(--surface);
+  border: 1px solid var(--th-border);
+  border-radius: 15px;
+}
+.th-chart h2 { margin: 0; font-size: 1rem; }
+.th-chart p { margin: 4px 0; font-size: .8rem; color: var(--text-soft); }
+.th-plot { position: relative; min-width: 0; }
+#th-about-dialog { max-width: min(600px, calc(100% - 24px)); max-height: 84svh; overflow: auto; }
+#th-about-dialog form { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#th-about-dialog h2 { margin: 0; font-size: 1.2rem; }
+#th-about-dialog h3 { font-size: .98rem; margin-bottom: 3px; }
+#th-about-dialog p { margin: 0 0 8px; font-size: .88rem; }
+#th-about-dialog form button { min-width: 44px; min-height: 44px; font: inherit; cursor: pointer; }
+
+@media (max-width: 680px) {
+  [data-platform-mode="thailand"] #main { padding: 10px 9px 20px; }
+  [data-platform-mode="thailand"] .page-header { min-height: 0; }
+  [data-platform-mode="thailand"] .page-header h1 { font-size: 1.05rem; }
+  [data-platform-mode="thailand"] .header-actions :is(.mode-return, #open-about) { font-size: .73rem; padding: 6px 7px; }
+  [data-platform-mode="thailand"] .map-wrap { height: clamp(355px, 70svh, 640px); }
+  [data-platform-mode="thailand"] .map-floating-tools { top: 8px; right: 8px; max-width: calc(100% - 16px); gap: 2px; }
+  [data-platform-mode="thailand"] .map-floating-tools .map-tool-button { min-height: 44px; padding-inline: 6px; }
+  [data-platform-mode="thailand"] .map-tool-panel {
+    top: auto;
+    bottom: 12px;
+    right: 8px;
+    width: min(328px, calc(100% - 16px));
+    max-height: min(49%, calc(100% - 78px));
+    overscroll-behavior: contain;
+  }
+  .th-map-summary { top: 70px; right: 8px; width: 194px; }
+  .th-map-summary:not([open]) { width: auto; }
+  .th-bands { grid-template-columns: repeat(var(--band-count), minmax(61px, 1fr)); gap: 4px; }
+  .th-bands li { flex-direction: column; align-items: start; padding: 5px; gap: 4px; font-size: .71rem; }
+  .th-map-footer { padding: 8px; }
+  .th-chart { padding: 10px 8px; }
+}
