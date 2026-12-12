@@ -1,6 +1,6 @@
 # ความคืบหน้า Unified prototype — 12 December 2026
 
-อัปเดตคำสั่งเจ้าของ13Dec2026: อนุมัติทดสอบ Actions/merge/เผยแพร่/เปิด data refresh แล้ว รายงานต้นแบบด้านล่างเป็นหลักฐานรอบ12Dec; การเตรียม production และ rollback อยู่ใน `unified-deployment.md` สถานะจริงของ Actions/Deployment จะบันทึกหลังการทดสอบครบ
+อัปเดต13Dec2026: merge PR6 ที่70cc2f5 และเผยแพร่จริงสำเร็จแล้ว Manual integration2รอบ,Production2รอบ และpublisherเดิมหลังmergeผ่านครบ เปิดอัปเดตประเทศไทยทุก3ชั่วโมง พร้อมสำรองmainและKKcheckpointเดิม ผลทดสอบ/Actions/ภาพProduction/วิธีย้อนกลับอยู่ใน [unified-deployment.md](unified-deployment.md) รายงาน12Decด้านล่างเป็นประวัติต้นแบบก่อนเผยแพร่
 
 Local branch `codex/unified-thailand-monitoring-v1` ต่อจาก remote main03eddcc ไม่มี push/merge/deploy. เจ้าของยืนยันล่าสุด: MAIAC เฉพาะ KK, Thailandใช้ CAMS550→ET เดิมโดยไม่แปลง469
 
