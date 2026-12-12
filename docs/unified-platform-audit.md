@@ -8,7 +8,7 @@ Existing: Leaflet/MapLibre basemap drawer, validated U/V/hourly interpolation, p
 
 Restore: CAMS direct PM2.5 อยู่ใน upstream `cams/open_meteo.py` แต่ถูกซ่อนจากเมนู ไม่ใช้ ET กับ direct. ET artifactเดิม `Extra_Trees_model.pkl.aesgcm` featureเดียว `AOD 0.47`, sklearn1.4.x; พบสำเนาเจ้าของที่ `D:\LAB AODPM2.5\models` และใช้ DPAPI-protected config เดิมถอดรหัสไว้เฉพาะ ignored private directory ไม่เผย key/plain model
 
-Extend: upstream CAMS จำกัด30native cellsและพื้นที่UTM47 จึงต้องมี national batching/geodesic area. MAIAC เดิม NASA HDF4, ไม่มีGEE adapter; เพิ่ม adapter ใช้ Earth Engine projectที่มีอยู่แล้ว ไม่สร้าง project. FIRMS ใช้ regional official CSV catalogแบบไม่ใช้key และเก็บเวลา/FRP/confidenceก่อน clip ADM0; ไม่เรียก fuel model สำหรับไทย
+Extend: upstream CAMS จำกัด30native cellsและพื้นที่UTM47 จึงต้องมี national batching/geodesic area. MAIAC เดิม NASA HDF4 รักษาเฉพาะควนเคร็งตามการแก้ scope ล่าสุด ไม่มี national MAIAC adapter/output ในต้นแบบที่ส่งมอบ การลอง Earth Engine ระหว่าง audit สำเร็จแต่เก็บผลทดลองไว้ private ไม่เผยแพร่. FIRMS ใช้ regional official CSV catalogแบบไม่ใช้key และเก็บเวลา/FRP/confidenceก่อน clip ADM0; ไม่เรียก fuel model สำหรับไทย
 
 Boundary: SHP/SHX/DBF/PRJ ครบ, WGS84 geographic, MultiPolygon1feature valid, bounds97.3438072,5.612851,105.636812,20.4648337. เก็บ original unmodified และ full/simplified WGS84 outputs ห้ามสร้างจังหวัด
 
