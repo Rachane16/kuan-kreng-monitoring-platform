@@ -1,0 +1,13 @@
+# Original ET compatibility. Raw GRIB/model/auth remain private.
+numpy==1.26.4
+scipy==1.13.1
+requests==2.32.5
+scikit-learn==1.4.2
+pandas==2.2.3
+joblib==1.4.2
+pyproj==3.7.2
+shapely==2.1.2
+pyshp==2.3.1
+eccodes==2.50.1
+cdsapi==0.7.7
+psutil==7.2.2
