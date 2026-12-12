@@ -251,6 +251,109 @@ html[data-platform-mode="thailand"] {
 #th-about-dialog p { margin: 0 0 8px; font-size: .88rem; }
 #th-about-dialog form button { min-width: 44px; min-height: 44px; font: inherit; cursor: pointer; }
 
+/* Thailand workspace uses the Kuan Kreng forest palette. */
+[data-platform-mode="thailand"] #main {width:100%;padding:16px 22px 24px;max-width:1800px}
+[data-platform-mode="thailand"] .page-header {background:#112f2c;color:#f3f8f3;border-radius:18px;padding:14px 20px;margin-bottom:14px;box-shadow:0 8px 28px #102f2b15}
+[data-platform-mode="thailand"] .page-header>div:first-child {display:flex;align-items:center;gap:22px}
+[data-platform-mode="thailand"] .page-header .brand-logo {width:190px;height:auto;max-height:64px;object-fit:contain;margin:0}
+[data-platform-mode="thailand"] .page-header h1 {font-size:clamp(.95rem,1.6vw,1.45rem);font-weight:500;letter-spacing:.09em;color:#dce9dc}
+[data-platform-mode="thailand"] .header-actions :is(.mode-return,#open-about) {background:#24483f;color:#edf5e9;border-color:#416257}
+[data-platform-mode="thailand"] .header-icon-button {background:#24483f;color:white}
+.th-workspace {display:grid;grid-template-columns:230px minmax(0,1fr) 280px;gap:14px;align-items:start}
+.th-workspace>#map-card {grid-column:2;grid-row:1;min-width:0}
+[data-platform-mode="thailand"] .th-workspace>.th-time-panel {position:static;grid-column:3;grid-row:1;width:100%;max-width:none;max-height:none;border:1px solid var(--th-border);padding:14px;box-shadow:0 6px 25px #1638310c;border-radius:16px}
+.th-layer-rail {grid-column:1;grid-row:1;background:#173e33;border:1px solid #315548;border-radius:16px;overflow:hidden;color:#edf5e9;box-shadow:0 6px 25px #16383115}
+[data-platform-mode="thailand"] .th-layer-rail>.map-tool-panel {position:static;width:100%;max-width:none;max-height:none;background:transparent;color:inherit;border:0;border-radius:0;box-shadow:none;padding:14px}
+.th-layer-rail .map-panel-close {display:none}
+.th-layer-rail .map-panel-heading {border-color:#365748}
+.th-layer-rail .th-panel-content {gap:18px}
+.th-layer-rail .th-toggles {grid-template-columns:1fr 1fr;gap:8px}
+.th-layer-rail .th-layer-option {position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:start;gap:7px;padding:8px;min-height:108px;border-color:#385e4d;background:#1f4438;font-size:.8rem;font-weight:600;transition:background .15s,border-color .15s}
+.th-layer-rail .th-layer-option:has(:checked) {background:#2b5541;border-color:#badb91;box-shadow:inset 0 0 0 1px #badb9140}
+.th-layer-rail .th-layer-option i {width:100%;height:42px;border-radius:7px;background:radial-gradient(ellipse at 35% 80%,#e0e48aaa,transparent 65%),repeating-linear-gradient(155deg,transparent 0 9px,#ffffff35 10px 11px),var(--layer-color)}
+.th-layer-rail .th-layer-option input {position:absolute;right:12px;top:12px;width:17px;height:17px;accent-color:#cee397;cursor:pointer}
+.th-layer-rail .th-layer-option:last-child {grid-column:1/-1;min-height:80px;display:grid;grid-template-columns:70px 1fr;align-items:center}
+.th-layer-rail .th-product-options {border-color:#365748}
+.th-layer-rail .th-field select {background:#254b3d;color:#f0f6ea;border-color:#496b57;font-weight:500;font-size:.8rem}
+.th-layer-rail .th-particle-picker span {border-color:#4e715d;color:#edf5e9;font-size:.78rem}
+.th-layer-rail .th-particle-picker input:checked+span {background:#c4dda3;color:#183e30;border-color:#c4dda3}
+.th-layer-rail .th-particle-picker input:focus-visible+span {outline-color:#c4dda3}
+[data-platform-mode="thailand"] .th-map-summary {position:static;visibility:visible!important;max-width:none;width:100%;box-shadow:none;margin-top:15px;border-radius:12px;background:var(--th-soft)}
+.th-metric {padding:12px 9px}
+.th-metric i {display:grid;place-items:center;width:30px;height:30px;font-style:normal;background:var(--swatch);color:#1b493a;font-size:20px;margin-top:3px}
+.th-metric strong {font-size:1.15rem}
+.th-metric span {font-size:.7rem}
+.th-player-header {display:grid;gap:4px}
+.th-player-header time {text-align:left;font-size:.85rem;font-weight:600}
+.th-forecast-presets {grid-template-columns:repeat(3,minmax(0,1fr))}
+.th-workspace .th-time-panel>.map-panel-heading [data-close-map-panel] {display:none}
+[data-platform-mode="thailand"] .map-wrap {height:clamp(500px,72svh,870px)}
+.th-aod-floating {position:absolute;bottom:35px;left:50%;transform:translateX(-50%);width:min(580px,calc(100% - 100px));background:var(--surface);color:var(--ink);padding:12px 15px;z-index:680;border:1px solid var(--th-border);border-radius:12px;box-shadow:0 4px 24px #173d2326}
+.th-aod-floating[hidden] {display:none}
+.th-aod-floating strong {display:block;font-size:.73rem;margin-right:15px}
+.th-aod-floating button {position:absolute;right:6px;top:5px;background:none;border:0;color:inherit;font-size:1.3rem;cursor:pointer}
+.th-aod-numbers {display:flex;justify-content:space-between;font-size:.59rem;margin-top:7px}
+.th-aod-gradient {height:12px;border-radius:3px;background:linear-gradient(90deg,#d2d5ef,#b6bbdf,#9ea5ce,#b9bd8b,#cdcf57,#e3df27,#f4e915,#fff000,#ffd100,#ffb000,#ff8a00,#ff6500,#ff3900,#ff1600,#f40000)}
+.th-smoke-arrow {color:#726bb2;font-size:14px}
+.th-smoke-arrow span {display:block;transform-origin:center;line-height:14px}
+.th-chart-heading {display:flex;justify-content:space-between;align-items:center;gap:12px}
+.th-chart-heading label {display:flex;gap:7px;align-items:center;font-size:.83rem;white-space:nowrap}
+#th-chart-days {padding:6px 10px;border-radius:8px;border:1px solid var(--th-border);background:var(--surface);color:var(--ink);font:inherit}
+.th-wind-pause {border:1px solid var(--th-border);border-radius:9px;padding:8px 14px;background:var(--th-soft);color:var(--ink);font:inherit;cursor:pointer}
+@media(max-width:1300px) and (min-width:1051px) {
+ .th-workspace {grid-template-columns:200px minmax(0,1fr) 235px;gap:10px}
+ [data-platform-mode="thailand"] #main {padding:12px}
+}
+@media(max-width:1050px) {
+ .th-workspace {grid-template-columns:minmax(0,1fr) 255px}
+ .th-workspace>#map-card {grid-column:1}
+ .th-layer-rail {grid-column:1/-1;grid-row:2}
+ .th-layer-rail .th-toggles {grid-template-columns:repeat(5,minmax(0,1fr))}
+ .th-layer-rail .th-layer-option:last-child {grid-column:auto;display:flex;min-height:108px}
+ .th-layer-rail .th-product-options {grid-template-columns:2fr 1fr}
+ [data-platform-mode="thailand"] .page-header .brand-logo {width:150px}
+}
+@media(max-width:680px) {
+ [data-platform-mode="thailand"] #main {padding:9px}
+ [data-platform-mode="thailand"] .page-header {padding:12px;flex-direction:column;align-items:stretch;gap:10px}
+ [data-platform-mode="thailand"] .page-header>div:first-child {gap:14px}
+ [data-platform-mode="thailand"] .page-header .brand-logo {width:135px;max-height:50px}
+ [data-platform-mode="thailand"] .page-header h1 {font-size:.75rem;letter-spacing:.035em}
+ [data-platform-mode="thailand"] .header-actions {justify-content:end}
+ .th-workspace {display:flex;flex-direction:column;gap:10px}
+ .th-workspace>#map-card {width:100%}
+ [data-platform-mode="thailand"] .map-wrap {height:62svh;min-height:370px}
+ .th-layer-rail {width:100%;order:-1}
+ [data-platform-mode="thailand"] .th-layer-rail>.map-tool-panel {padding:11px}
+ .th-layer-rail .th-toggles {grid-template-columns:repeat(3,minmax(0,1fr))}
+ .th-layer-rail .th-layer-option {min-height:78px;font-size:.74rem}
+ .th-layer-rail .th-layer-option i {height:28px}
+ .th-layer-rail .th-layer-option:last-child {grid-column:2/-1;display:grid;grid-template-columns:54px 1fr;min-height:78px}
+ .th-layer-rail .th-product-options {grid-template-columns:1fr}
+ .th-layer-rail .th-panel-content {gap:10px}
+ .th-layer-rail .map-panel-heading {margin-bottom:8px}
+ .th-layer-rail .map-panel-heading h2 {font-size:.9rem}
+ .th-layer-rail .th-toggles {display:flex;overflow-x:auto;padding:2px}
+ .th-layer-rail .th-layer-option,.th-layer-rail .th-layer-option:last-child {display:flex;flex:0 0 105px;min-height:82px}
+ .th-layer-rail .th-product-options {display:grid;grid-template-columns:1.25fr 1fr;border-top:0;padding-top:0;gap:8px}
+ .th-layer-rail .th-field,.th-layer-rail .th-particle-picker legend {font-size:.72rem}
+ .th-layer-rail .th-field select {min-height:35px;font-size:.7rem;padding:4px}
+ .th-particle-picker {gap:3px}
+ .th-layer-rail .th-particle-picker span {font-size:.7rem;min-height:35px}
+ [data-platform-mode="thailand"] .th-workspace>.th-time-panel {padding:12px}
+ .th-workspace .th-time-panel .th-panel-content {grid-template-columns:1fr 1fr}
+ .th-workspace .th-time-panel .th-player {grid-column:1/-1}
+ .th-forecast-presets {grid-template-columns:repeat(5,minmax(0,1fr))}
+ .th-workspace .th-time-panel .th-map-summary {margin-top:12px}
+ #th-metrics {display:grid;grid-template-columns:1fr 1fr}
+ .th-metric {gap:5px;padding:9px 6px}
+ .th-metric strong {font-size:.95rem}
+ .th-metric i {width:23px;height:23px;font-size:15px}
+ .th-metric small {font-size:.65rem}
+ .th-aod-floating {width:calc(100% - 70px);padding:10px}
+ .th-aod-numbers {font-size:.48rem}
+}
+
 @media (max-width: 680px) {
   [data-platform-mode="thailand"] #main { padding: 10px 9px 20px; }
   [data-platform-mode="thailand"] .page-header { min-height: 0; }
