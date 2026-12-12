@@ -10,6 +10,8 @@ Regional software capacity: national inputระบุ bounded150,000puffs (orig
 
 National outputมีเฉพาะ surface concentration vectors + massless trajectories ในหน้า Smoke/Overview ไม่แสดง massloading/footprint/fuel controls Column mass rastersและledgerตรวจ privateเพื่อบัญชีมวล แต่ไม่ส่ง column contours ที่ไม่ได้ใช้ไปbrowser Surface normalization ต้องได้ exclusive validWGS84 isobands,all-puff usage,2m receptor/ugm3 units,raster integrals/mass residualผ่าน ก่อน final manifest pointer ไม่สร้างค่าศูนย์แทน failure
 
+DONE surface gatesครบ73frames: exact nativeWGS84 GEOS difference/clip ไม่ลดจุด ไม่buffer ไม่ฉายกลับซ้ำ แยกexclusivebandsตามthresholdเดิม1/5/15/25/37.5/75µg/m³ ใช้33.063s; originalKKnormalizerไม่เปลี่ยน ผ่านall-mass-rasterintegralsและledgerพร้อมsurfaceintegral/unit/receptor/topology. Browser NOW/+72hแสดงจริง ไม่เรียกAQI และไม่บวกค่ากับambient
+
 Stateแยก `.private/unified/state/gfas`,raw/outputstageแยก `.private/unified/gfas-stage` ไม่มีแก้ `.smoke-state` หรือ historical KK cases Raw GRIB,HPBL,state,full raster ไม่เข้า Git/Pages
 
 ข้อจำกัด: surface smoke เป็น instantaneous source-specific experimental cellmean ไม่ใช่ AQI/ambient total; regional planar LAEA diffusion approximation เดิม centered100E8N ยังไม่ได้ validateเชิงสังเกตการณ์ระดับประเทศ; GFASหนึ่งวันไม่แทนประวัติทุกวัน; FIRMS seven-daycoverage ไม่ครบทุกเหตุไฟ; เส้นทางเลือก128เพื่อperformance ไม่แสดงทุก sourceพร้อมกัน

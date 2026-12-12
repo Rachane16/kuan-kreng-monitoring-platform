@@ -49,7 +49,7 @@ def validate_polygon(fc,frame,surface=False):
     if shapes and sum(g.area for g in shapes)-unary_union(shapes).area>max(1e-12,sum(g.area for g in shapes)*1e-8):raise ValueError('Overlapping mass-loading bands')
     return shapes
 
-def normalize_output(root,surface=False,preserve_geometry=False):
+def normalize_output(root,surface=False):
     """Clip to actual wind domain; topology-preserving 0.05-cell simplification.
 
     Process high to low bands and remove their union from lower bands, retaining
@@ -81,10 +81,10 @@ def normalize_output(root,surface=False,preserve_geometry=False):
                 original_covered=original if original_covered is None else unary_union([original_covered,original])
                 if g.is_empty:continue
             tol=frame[stats_key]['grid_resolution_m']*factor
-            small=g if preserve_geometry else g.simplify(tol,preserve_topology=True)
+            small=g.simplify(tol,preserve_topology=True)
             if covered is not None:small=small.difference(covered)
             if small.is_empty:continue
-            shift=0. if g.equals(small) else g.hausdorff_distance(small)
+            shift=g.hausdorff_distance(small)
             change=g.symmetric_difference(small).area
             if shift>max(tol*2,0.02) or change>max(g.area*.05,max(tol,.01)**2):raise ValueError('Material polygon simplification error')
             max_shift=max(max_shift,shift);area_change+=change
@@ -124,7 +124,7 @@ def normalize_output(root,surface=False,preserve_geometry=False):
     for frame in m['frames']:
         original=load(root/frame[path_key])
         last_error=None
-        for factor in ((0.,) if preserve_geometry else (.05,.01,.001,0.)):
+        for factor in (.05,.01,.001,0.):
             try:
                 fc=convert_frame(deepcopy(original),frame,factor)
                 break

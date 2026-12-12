@@ -2,14 +2,38 @@
 import argparse,subprocess,shutil,hashlib,time
 from pathlib import Path
 from unified_common import load,save,stamp
-from smoke_gaussian import QUASI_PARAMETERS,normalize_output,validate_frame,validate_surface_frame
+from smoke_gaussian import QUASI_PARAMETERS,validate_frame,validate_surface_frame,validate_polygon
 from smoke_pipeline import timestamp
 
+def normalize_national_surface(quant):
+ """Exact WGS84 set operations, without simplifying/reprojecting national rings.
+
+ Rust has already converted marching-squares vertices into WGS84. Subtracting
+ higher superlevels in that native output CRS avoids introducing nonlinear
+ inverse-projection seams. This changes neither raster values nor thresholds.
+ """
+ from shapely.geometry import shape,mapping,box,MultiPolygon
+ from shapely.ops import unary_union
+ manifest=load(quant/'manifest.json')
+ for i,frame in enumerate(manifest['frames']):
+  path=quant/frame['concentration_path'];fc=load(path);domain=box(*frame['concentration_stats']['meteorological_bounds']);covered=None;features=[]
+  for feature in reversed(fc['features']):
+   geometry=shape(feature['geometry'])
+   if not geometry.is_valid:raise ValueError('Invalid native WGS84 contour topology')
+   geometry=geometry.intersection(domain)
+   if covered is not None:geometry=geometry.difference(covered)
+   if geometry.is_empty:continue
+   if geometry.geom_type=='Polygon':geometry=MultiPolygon([geometry])
+   if geometry.geom_type!='MultiPolygon' or not geometry.is_valid:raise ValueError('Invalid exclusive surface topology')
+   covered=geometry if covered is None else unary_union([covered,geometry]);features.append(dict(feature,geometry=mapping(geometry)))
+  fc.update(features=list(reversed(features)),bands_exclusive=True,geometry_representation='exclusive_isobands',geometry_validation=dict(method='Exact native WGS84 GEOS set difference and domain clip; no simplification, buffering or reprojection',simplification_tolerance_m=0,max_shift_m=0))
+  if not features and fc['display_state']=='available':fc['display_state']='below_display_threshold'
+  frame['concentration_display_state']=fc['display_state'];validate_polygon(fc,frame,True);save(path,fc)
+  if i%12==0:print(f'Exact WGS84 surface topology {i+1}/{len(manifest["frames"])}',flush=True)
+ manifest['concentration_gate']=dict(available=True,status='numerical_raster_geometry_gates_passed_pending_observations');save(quant/'manifest.json',manifest)
+
 def validate_national_output(quant):
- # National surface contours keep exact rings: avoid quadratic Hausdorff work
- # introduced by simplifying thousands of disconnected regional fire islands.
- # Clipping/exclusive bands/topology and all raster/ledger gates still run.
- normalize_output(quant,surface=True,preserve_geometry=True);manifest=load(quant/'manifest.json')
+ normalize_national_surface(quant);manifest=load(quant/'manifest.json')
  if manifest.get('mock') or manifest.get('scientific_mode')!='quasi_3d_gaussian_puff' or not manifest.get('concentration_available') or manifest.get('receptor_height_agl_m')!=2.:raise ValueError('Invalid real surface smoke manifest')
  if manifest.get('units',{}).get('concentration')!='ug/m3' or manifest.get('concentration_gate',{}).get('status')!='numerical_raster_geometry_gates_passed_pending_observations':raise ValueError('Surface concentration publication gate')
  reference=timestamp(manifest['reference_time_utc'])
@@ -48,10 +72,11 @@ def run(output,engine,tracks_engine,gfas=None):
    save(private/'gfas-input.json',payload);quant=private/'gfas-stage';state=private/'state/gfas/state.bin';state.parent.mkdir(parents=True,exist_ok=True)
    started=time.monotonic();subprocess.run([str(Path(engine).resolve()),'--input',str(private/'gfas-input.json'),'--state',str(state),'--output',str(quant)],check=True,timeout=600)
    validated=validate_national_output(quant)
+   if len(tracks['frames'])!=len(validated['frames']):raise ValueError('Forecast coverage differs between tracks and surface')
    for frame,qframe in zip(tracks['frames'],validated['frames']):
     if frame['valid_time_utc']!=qframe['valid_time_utc']:raise ValueError('Smoke frame time mismatch')
-    relative=f"surface/f{frame['forecast_hour']:03}.geojson.gz";save(published/relative,load(quant/qframe['concentration_path']));frame['concentration_path']=runpath+'/'+relative;frame['mass_balance']=qframe['mass_balance']
-   tracks.update(concentration_available=True,gfas_periods=source['periods'],gfas_mass_kg=source['total_observed_mass_kg'],gfas_source_sha256=source['source_sha256'],physics=dict(QUASI_PARAMETERS,grid_m=5000.),output_grid_m=5000.,numerical_gates='preserved raster/geometry/mass gates passed; no observational calibration',engine_elapsed_seconds=time.monotonic()-started,note='GFAS observed 24h PM2.5 flux × WGS84 cell area × real interval; uniform within actual source period. Original quasi3D H30/Kz1/2m assumptions preserved, 5km output grid. FIRMS tracks are massless and not added as emissions. Experimental, not observationally validated; no future GFAS source persistence.')
+    relative=f"surface/f{frame['forecast_hour']:03}.geojson.gz";save(published/relative,load(quant/qframe['concentration_path']));frame['concentration_path']=runpath+'/'+relative;frame['mass_balance']=qframe['mass_balance'];frame['surface_max_ug_m3']=qframe['concentration_stats']['maximum_ugm3'];frame['surface_display_state']=qframe['concentration_display_state']
+   tracks.update(scientific_mode="quasi_3d_gaussian_puff",trajectory_mode="massless_firms_trajectories",concentration_available=True,gfas_periods=source['periods'],gfas_mass_kg=source['total_observed_mass_kg'],gfas_source_sha256=source['source_sha256'],physics=dict(QUASI_PARAMETERS,grid_m=5000.),output_grid_m=5000.,numerical_gates='preserved raster/geometry/mass gates passed; no observational calibration',engine_and_gate_seconds=time.monotonic()-started,note='GFAS observed 24h PM2.5 flux × WGS84 cell area × real interval; uniform within actual source period. Original quasi3D H30/Kz1/2m assumptions preserved, 5km output grid. FIRMS tracks are massless and not added as emissions. Experimental, not observationally validated; no future GFAS source persistence.')
   except (ValueError,subprocess.SubprocessError) as error:
    tracks['concentration_error']=str(error)[:500];tracks['note']='Real GFAS retrieved; quantitative engine unavailable: '+str(error)[:300]+'. Massless trajectories remain available, no zero concentration invented.'
 
