@@ -74,7 +74,7 @@ def run(output,engine,tracks_engine,gfas=None):
    payload=dict(common,events=[e for e in source['events'] if e['start']<=reference],dispersion=dict(QUASI_PARAMETERS,grid_m=5000.),meteorology=weather['meteorology'])
    payload['provenance']=dict(common['provenance'],gfas={k:v for k,v in source.items() if k!='events'},national_fuel_classification=False,future_fire_emissions=False,compute_budget=dict(max_active_puffs=150000))
    save(private/'gfas-input.json',payload);quant=private/'gfas-stage';state=private/'state/gfas'/source['source_sha256'][:16]/'state.bin';state.parent.mkdir(parents=True,exist_ok=True)
-   started=time.monotonic();subprocess.run([str(Path(engine).resolve()),'--input',str(private/'gfas-input.json'),'--state',str(state),'--output',str(quant)],check=True,timeout=600)
+   started=time.monotonic();subprocess.run([str(Path(engine).resolve()),'--input',str(private/'gfas-input.json'),'--state',str(state),'--output',str(quant)],check=True,timeout=900)
    validated=validate_national_output(quant)
    if len(tracks['frames'])!=len(validated['frames']):raise ValueError('Forecast coverage differs between tracks and surface')
    for frame,qframe in zip(tracks['frames'],validated['frames']):

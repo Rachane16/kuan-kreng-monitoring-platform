@@ -177,6 +177,9 @@ def acquire_current(run,reference,cache,bounds=BOUNDS,horizon=72):
      time.sleep(2**attempt)
    network+=time.perf_counter()-start;downloaded+=len(raw)
    path.write_bytes(gzip.compress(json.dumps(value,separators=(',',':')).encode(),mtime=0));time.sleep(.6)
+  # JSON restores tuples as lists. Canonicalize before comparing cached hours
+  # with freshly decoded GRIB axes; values/row order stay exactly unchanged.
+  value['axes']=[list(axis) for axis in value['axes']]
   if value['run']!=iso(run) or value['lead']!=lead:raise ValueError('Live cache run mismatch')
   if axes is not None and axes!=value['axes']:raise ValueError('Live grid changed')
   axes=value['axes']

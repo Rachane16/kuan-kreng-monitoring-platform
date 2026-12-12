@@ -53,7 +53,7 @@ def restore(kind='public',target=Path('web/data/thailand')):
  print(f'No successful {name} artifact yet; committed last-good snapshot retained');return False
 def prune():
  s=client()
- for name,keep in [(PUBLIC_NAME,2),(STATE_NAME,2)]:
+ for name,keep in [(PUBLIC_NAME,1),(STATE_NAME,1)]:
   r=s.get(endpoint('actions/artifacts'),params=dict(name=name,per_page=100),timeout=30);r.raise_for_status();items=sorted(r.json()['artifacts'],key=lambda a:a['created_at'],reverse=True)
   protected=set();successful=0
   for artifact in items:
@@ -63,10 +63,26 @@ def prune():
   for artifact in items:
    if artifact['id'] in protected:continue
    response=s.delete(endpoint(f"actions/artifacts/{artifact['id']}"),timeout=30);response.raise_for_status()
- print('Retained latest two national public snapshots and two independent checkpoints')
+ print('Retained current publication/checkpoint and one completed last-good predecessor')
+def prune_pages():
+ """Consumed deployment transports are not rollback versions: Git backups are.
+
+ Remove only known Pages transport archives from completed successful jobs,
+ plus this job's archive after deploy-pages has returned success. Live/in-flight
+ deployments from other runs remain protected.
+ """
+ s=client();r=s.get(endpoint('actions/artifacts'),params=dict(name='github-pages',per_page=100),timeout=30);r.raise_for_status()
+ allowed={'.github/workflows/'+n for n in ['platform.yml','stations.yml','smoke.yml','smoke-hindcast.yml','unified-data.yml']}
+ for artifact in r.json()['artifacts']:
+  run_id=str(artifact['workflow_run']['id']);r=s.get(endpoint('actions/runs/'+run_id),timeout=30);r.raise_for_status();run=r.json()
+  if run['path'] not in allowed or run.get('head_branch')!='main':continue
+  if run_id!=os.getenv('GITHUB_RUN_ID') and (run['status']!='completed' or run['conclusion']!='success'):continue
+  r=s.delete(endpoint(f"actions/artifacts/{artifact['id']}"),timeout=30);r.raise_for_status()
+ print('Consumed successful Pages transport artifacts removed; Git rollback branches unchanged')
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('action',choices=['restore','inventory','verify','prune']);p.add_argument('--kind',choices=['public','state'],default='public');p.add_argument('--target',type=Path,default=Path('web/data/thailand'));a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('action',choices=['restore','inventory','verify','prune','prune-pages']);p.add_argument('--kind',choices=['public','state'],default='public');p.add_argument('--target',type=Path,default=Path('web/data/thailand'));a=p.parse_args()
  if a.action=='restore':restore(a.kind,a.target)
  elif a.action=='inventory':inventory(a.target)
  elif a.action=='verify':verify(a.target);print('Publication checksums passed')
+ elif a.action=='prune-pages':prune_pages()
  else:prune()

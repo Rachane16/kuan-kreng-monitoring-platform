@@ -46,6 +46,17 @@ def gfas_source(reference):
   if attempt<6:time.sleep(5)
  raise RuntimeError('GFAS job still queued; do not fabricate an observation')
 
+def retain_private_cache():
+ import re
+ base=Path('.private/unified').resolve()
+ for name,pattern,count in [('weather',r'\d{10}-regional',4),('gfas',r'\d{4}-\d{2}-\d{2}',3)]:
+  root=base/name
+  if not root.exists():continue
+  dirs=sorted([p for p in root.iterdir() if p.is_dir() and re.fullmatch(pattern,p.name)],key=lambda p:p.name,reverse=True)
+  for path in dirs[count:]:
+   if path.resolve().parent!=root.resolve() or not path.resolve().is_relative_to(base):raise ValueError('Unsafe private cache retention')
+   shutil.rmtree(path)
+
 def refresh(output,engine,tracks_engine,require_fresh=False):
  from thailand_air import sync as air
  from thailand_fire import sync as fire
@@ -59,7 +70,7 @@ def refresh(output,engine,tracks_engine,require_fresh=False):
    try:
     result=action();status[name]=dict(status='updated',completed_at_utc=stamp());print(name+': updated',flush=True);return result
    except Exception as error:
-    status[name]=dict(status='retained',reason=type(error).__name__+': '+str(error)[:250]);print(name+': failed; complete prior snapshot retained ('+type(error).__name__+')',flush=True);return None
+    status[name]=dict(status='retained',reason=type(error).__name__+': '+str(error)[:250]);print(name+': failed; complete prior snapshot retained ('+status[name]['reason']+')',flush=True);return None
   attempt('cams',lambda:air(stage,private/'Extra_Trees_model.pkl'))
   attempt('firms',lambda:fire(stage))
   source=attempt('gfas',lambda:gfas_source(reference))
@@ -87,6 +98,6 @@ def refresh(output,engine,tracks_engine,require_fresh=False):
  if source and status.get('smoke',{}).get('status')=='updated':
   checkpoint=private/'checkpoint';checkpoint.mkdir(exist_ok=True);name=source['source_sha256'][:16];target=checkpoint/'gfas'/name;target.mkdir(parents=True,exist_ok=True)
   for filename in ['state.bin','state.json']:shutil.copy2(private/'state/gfas'/name/filename,target/filename)
- print('National refresh result: '+report['status'],flush=True);return report
+ retain_private_cache();print('National refresh result: '+report['status'],flush=True);return report
 if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('--output',type=Path,default=Path('web/data/thailand'));p.add_argument('--engine',type=Path,default=Path('wildfire_smoke_engine/target/release/wildfire_smoke_engine'));p.add_argument('--tracks-engine',type=Path,default=Path('wildfire_smoke_engine/target/release/smoke_tracks'));p.add_argument('--require-fresh',action='store_true');a=p.parse_args();refresh(a.output,a.engine,a.tracks_engine,a.require_fresh)

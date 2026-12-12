@@ -156,3 +156,10 @@ jobs:
         run: sleep 20
       - uses: actions/deploy-pages@v4
         id: deployment
+
+      - name: Clean consumed Pages transport artifacts
+        if: success() && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/unified_artifacts.py prune-pages

@@ -32,6 +32,7 @@ jobs:
           node --check web/wind.js
           node --check web/ui-preferences.js
       - name: Package reviewable static preview (no Pages deploy)
+        if: ${{ !startsWith(github.ref, 'refs/heads/codex/unified-thailand') }}
         uses: actions/upload-artifact@v4
         with:
           name: v2-platform-preview

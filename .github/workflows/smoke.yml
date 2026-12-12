@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write
-  actions: read
+  actions: write
   pages: write
   id-token: write
 jobs:
@@ -107,3 +107,10 @@ jobs:
       - name: Deploy platform
         if: github.ref_name == 'main'
         uses: actions/deploy-pages@v4
+
+      - name: Clean consumed Pages transport artifacts
+        if: success() && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/unified_artifacts.py prune-pages
