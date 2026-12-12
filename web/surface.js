@@ -1,11 +1,11 @@
-/* Render a 100 m display mesh in Web Mercator, evaluating IDW in UTM metres.
-   Clip against the existing boundary-clipped polygons, including holes/islands. */
+/* Render a display mesh in Web Mercator, evaluating IDW in projected metres.
+   Clip against the supplied polygons, including holes and islands. */
 window.KKSurface = {
-  async render(grid, bounds, sampler, project, cancelled, paint) {
+  async render(grid, bounds, sampler, project, cancelled, paint, spacingMetres=100) {
     const mercator=L.CRS.EPSG3857;
     const sw=mercator.project(bounds.getSouthWest()),ne=mercator.project(bounds.getNorthEast());
     const centreLat=bounds.getCenter().lat*Math.PI/180;
-    const spacing=100/Math.cos(centreLat);
+    const spacing=spacingMetres/Math.cos(centreLat);
     const width=Math.ceil((ne.x-sw.x)/spacing),height=Math.ceil((ne.y-sw.y)/spacing);
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
     const ctx=canvas.getContext('2d',{willReadFrequently:true});

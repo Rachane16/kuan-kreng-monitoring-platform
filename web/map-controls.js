@@ -9,7 +9,7 @@ const bases=[
  {id:'topo',name:'World Topo Map',art:'topo',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',credit:'Tiles © Esri — Esri, USGS, NOAA, GIS User Community'},
  {id:'opentopo',name:'OpenTopoMap',art:'topo',url:'https://a.tile.opentopomap.org/{z}/{x}/{y}.png',maxZoom:17,credit:'© OpenStreetMap, SRTM · <a href="https://opentopomap.org">© OpenTopoMap (CC-BY-SA)</a>'}
 ];
-function attach(map,{fitBounds,toast}){
+function attach(map,{fitBounds,toast,onBasemapChange,placeFloatingPanels=true}){
  const $=id=>document.getElementById(id),grid=$('basemap-grid'),status=$('basemap-status');
  for(const panel of document.querySelectorAll('.map-tool-panel')){
   L.DomEvent.disableClickPropagation(panel);
@@ -23,8 +23,10 @@ function attach(map,{fitBounds,toast}){
    panel.style.top=Math.max(12,Math.min(box.height-panel.offsetHeight-12,Math.max(12,16-box.top)))+'px';
   }
  }
- document.querySelectorAll('[aria-controls^="map-"][aria-controls$="-panel"]').forEach(button=>button.addEventListener('click',()=>requestAnimationFrame(placePanels)));
- window.addEventListener('scroll',placePanels,{passive:true});window.addEventListener('resize',placePanels);
+ if(placeFloatingPanels){
+  document.querySelectorAll('[aria-controls^="map-"][aria-controls$="-panel"]').forEach(button=>button.addEventListener('click',()=>requestAnimationFrame(placePanels)));
+  window.addEventListener('scroll',placePanels,{passive:true});window.addEventListener('resize',placePanels);
+ }
  let current=L.tileLayer(bases[2].url,{maxZoom:19,attribution:bases[2].credit}).addTo(map),selected='osm',pending=null,job=0,protocolReady=false;
  grid.innerHTML=bases.map(b=>`<button type="button" class="basemap-option" data-base="${b.id}" aria-pressed="false"><span class="basemap-preview base-${b.art}" aria-hidden="true"></span><span>${b.name}</span></button>`).join('');
  function reflect(){grid.querySelectorAll('[data-base]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.base===selected));});}
@@ -64,6 +66,7 @@ function attach(map,{fitBounds,toast}){
    status.textContent=base.name+' ยังโหลดไม่ได้'+(selected?' · ใช้ '+bases.find(b=>b.id===selected).name+' ต่อ':'');
    toast('แผนที่ฐานนี้ยังไม่พร้อม กรุณาเลือกอีกแบบ');reflect();
   }finally{if(ticket===job)grid.setAttribute('aria-busy','false');}
+  if(ticket===job)onBasemapChange?.(current?.getMaplibreMap?.(),selected);
  }
  grid.querySelectorAll('[data-base]').forEach(b=>b.addEventListener('click',()=>select(b.dataset.base)));
  $('fit-map').addEventListener('click',()=>map.fitBounds(fitBounds(),{padding:[25,25]}));
