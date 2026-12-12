@@ -49,6 +49,10 @@ try{
  const area=new Map(grid.features.map(f=>[f.properties.grid_id,f.properties.overlap_m2]));
  render=async()=>{
   const job=++ticket,day=D.thaiDay(time),p=air.products[product],frame=U.frame(p.frames,time,true),aod=product==='cams_aod550',values=new Map((frame?.cells||[]).map(([id,v])=>[id,aod?v:D.concentration(v,pollutant)]));
+  const offset=(Date.parse(time)-anchor())/3600000,inRange=offset>=0&&offset<=72,range=$('th-range'),hours=$('th-hour');
+  range.value=String(Math.max(0,Math.min(72,offset)));range.disabled=!inRange;range.setAttribute('aria-valuetext',inRange?'+'+offset+' ชั่วโมง':'เวลาที่เลือกอยู่นอกช่วงพยากรณ์');
+  let custom=hours.querySelector('option[value="custom"]');if(!custom){custom=document.createElement('option');custom.value='custom';custom.disabled=true;hours.append(custom);}
+  const preset=[0,6,24,48,72].includes(offset);custom.hidden=preset;custom.textContent='เวลาที่เลือก ('+(offset>=0?'+':'')+offset+' ชม.)';hours.value=preset?String(offset):'custom';
   document.querySelector('.national-controls').hidden=view==='smoke'||view==='fire';
   updateTime();document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===view);b.setAttribute('aria-current',b.dataset.view===view?'page':'false');});$('view-eyebrow').textContent=view.toUpperCase();$('th-title').textContent=({overview:'ภาพรวมประเทศไทย',air:'ฝุ่นในอากาศ',fire:'จุดความร้อนจากดาวเทียม',smoke:'ติดตามควันไฟป่า · ภูมิภาค'})[view];$('th-pollutant').disabled=aod;
   airLayer.clearLayers();fireLayer.clearLayers();trackLayer.clearLayers();surfaceLayer.clearLayers();let total=0,weight=0;
