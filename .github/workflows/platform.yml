@@ -12,6 +12,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write
+  actions: read
   pages: write
   id-token: write
 jobs:
@@ -67,6 +68,10 @@ jobs:
             git commit -m 'Synchronize verified monitoring data'
             git push origin HEAD:main
           fi
+      - name: Restore latest verified Thailand publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/unified_artifacts.py restore
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload platform

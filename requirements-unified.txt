@@ -11,3 +11,4 @@ pyshp==2.3.1
 eccodes==2.50.1
 cdsapi==0.7.7
 psutil==7.2.2
+cryptography==46.0.3

@@ -1,0 +1,158 @@
+name: Refresh Thailand observations and smoke
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish verified output on main
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+    secrets:
+      UNIFIED_MODEL_DECRYPT_KEY_B64:
+        required: true
+      UNIFIED_ADS_CONFIG:
+        required: true
+  schedule:
+    - cron: '23 */3 * * *'
+permissions:
+  contents: read
+  actions: write
+  pages: write
+  id-token: write
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish) && 'kuan-kreng-platform-pages' || format('thailand-preview-{0}', github.ref) }}
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.event_name != 'schedule' || vars.THAILAND_REFRESH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      artifact: ${{ steps.names.outputs.public }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-unified.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wildfire_smoke_engine
+      - run: pip install -r requirements-unified.txt
+      - name: Restore complete public last-good output and independent checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/unified_artifacts.py restore
+          python scripts/unified_artifacts.py restore --kind state --target .private/unified/state
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .private/unified/weather
+            .private/unified/gfas
+          key: thailand-native-v1-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            thailand-native-v1-${{ github.ref_name }}-
+            thailand-native-v1-main-
+      - name: Prepare original private model and ADS credentials
+        env:
+          MODEL_DECRYPT_KEY_B64: ${{ secrets.UNIFIED_MODEL_DECRYPT_KEY_B64 }}
+          UNIFIED_ADS_CONFIG: ${{ secrets.UNIFIED_ADS_CONFIG }}
+        run: python scripts/bootstrap_unified.py
+      - name: Build preserved transport and new massless binary
+        run: cargo build --release --locked --bins --manifest-path wildfire_smoke_engine/Cargo.toml
+      - name: Fetch real data and pass complete surface gates
+        env:
+          PUBLISH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish) }}
+        run: |
+          if [ "$PUBLISH" = true ]; then
+            python scripts/refresh_thailand.py
+          else
+            python scripts/refresh_thailand.py --require-fresh
+          fi
+      - name: Check all software and source contracts
+        run: |
+          python -m unittest discover -s tests -p 'test_*.py'
+          node --test tests/*.test.cjs
+          cargo test --locked --manifest-path wildfire_smoke_engine/Cargo.toml
+          node --check web/thailand.js
+      - name: Choose isolated preview or production artifact names
+        id: names
+        env:
+          PUBLISH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish) }}
+        run: |
+          if [ "$PUBLISH" = true ]; then
+            echo 'public=thailand-public-data' >> "$GITHUB_OUTPUT"
+            echo 'state=thailand-engine-checkpoint' >> "$GITHUB_OUTPUT"
+          else
+            echo "public=thailand-preview-${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+            echo "state=thailand-preview-checkpoint-${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.names.outputs.public }}
+          path: web/data/thailand
+          retention-days: 7
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.names.outputs.state }}
+          path: .private/unified/checkpoint
+          include-hidden-files: true
+          retention-days: 7
+          compression-level: 6
+      - name: Keep bounded successful national snapshots
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/unified_artifacts.py prune
+      - name: Report source status
+        if: always()
+        run: |
+          if [ -f .private/unified/last-refresh.json ]; then
+            echo '### Thailand refresh' >> "$GITHUB_STEP_SUMMARY"
+            cat .private/unified/last-refresh.json >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Remove ephemeral plaintext secrets
+        if: always()
+        run: python -c "from pathlib import Path; [p.unlink(missing_ok=True) for p in [Path('.private/unified/Extra_Trees_model.pkl'),Path('.private/unified/ads.cdsapirc')]]"
+  deploy:
+    needs: refresh
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests==2.32.5 pyproj==3.7.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.refresh.outputs.artifact }}
+          path: web/data/thailand
+      - name: Verify downloaded publication
+        run: python scripts/unified_artifacts.py verify
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: web
+          retention-days: 1
+      - name: Wait for Pages artifact registration
+        run: sleep 20
+      - uses: actions/deploy-pages@v4
+        id: deployment

@@ -12,6 +12,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write
+  actions: read
   pages: write
   id-token: write
 jobs:
@@ -72,6 +73,10 @@ jobs:
           name: smoke-real-run-evidence
           path: .smoke-state-checkout/runtime/last_success.json
           retention-days: 14
+      - name: Restore latest verified Thailand publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/unified_artifacts.py restore
       - name: Configure Pages
         if: github.ref_name == 'main'
         uses: actions/configure-pages@v5

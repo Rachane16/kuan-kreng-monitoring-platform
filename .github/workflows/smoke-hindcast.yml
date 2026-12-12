@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
   pages: write
   id-token: write
 jobs:
@@ -76,6 +77,10 @@ jobs:
             git commit -m 'Publish verified historical fire smoke reconstructions'
             git push origin HEAD:${{ github.ref_name }}
           fi
+      - name: Restore latest verified Thailand publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/unified_artifacts.py restore
       - uses: actions/configure-pages@v5
         if: github.ref_name == 'main'
       - uses: actions/upload-pages-artifact@v4

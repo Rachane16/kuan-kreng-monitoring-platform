@@ -47,6 +47,7 @@ def validate_national_output(quant):
 
 def run(output,engine,tracks_engine,gfas=None):
  root=Path(output);private=Path('.private/unified');weather=load(private/'engine-weather.json');reference=weather['reference'];earliest=min(w['frames'][0]['time'] for w in weather['winds']);sources={}
+ previous=load(root/'smoke/manifest.json') if (root/'smoke/manifest.json').exists() else None
  for item in load(root/'fire/index.json')['days']:
   for f in load(root/item['path'])['features']:
    p=f['properties'];t=timestamp(p['acquired_utc'])
@@ -62,6 +63,9 @@ def run(output,engine,tracks_engine,gfas=None):
  for frame in tracks['frames']:
   relative=frame['trajectory_path'];fc=load(stage/relative);fc['features']=[f for f in fc['features'] if f['properties']['source_id'] in display];save(published/(relative+'.gz'),fc);frame['trajectory_path']=runpath+'/'+relative+'.gz'
  tracks.update(generated_at_utc=stamp(),domain='southeast_asia',trajectory_display='128 deterministic representative paths; all eligible sources integrated privately',display_source_count=len(display),concentration_available=False,note='FIRMS massless trajectories; GFAS concentration unavailable until the separate daily adapter and numerical gates pass.')
+ tracks['wind_paths']=[]
+ for i,record in enumerate(load(root/'wind/index.json')['runs']):
+  path=runpath+f'/wind/{i}.json.gz';save(root/'smoke'/path,load(root/record['path']));tracks['wind_paths'].append(path)
  if gfas:
   try:
    source=load(gfas)
@@ -69,7 +73,7 @@ def run(output,engine,tracks_engine,gfas=None):
    # No future GFAS emissions and no inference from FIRMS counts.
    payload=dict(common,events=[e for e in source['events'] if e['start']<=reference],dispersion=dict(QUASI_PARAMETERS,grid_m=5000.),meteorology=weather['meteorology'])
    payload['provenance']=dict(common['provenance'],gfas={k:v for k,v in source.items() if k!='events'},national_fuel_classification=False,future_fire_emissions=False,compute_budget=dict(max_active_puffs=150000))
-   save(private/'gfas-input.json',payload);quant=private/'gfas-stage';state=private/'state/gfas/state.bin';state.parent.mkdir(parents=True,exist_ok=True)
+   save(private/'gfas-input.json',payload);quant=private/'gfas-stage';state=private/'state/gfas'/source['source_sha256'][:16]/'state.bin';state.parent.mkdir(parents=True,exist_ok=True)
    started=time.monotonic();subprocess.run([str(Path(engine).resolve()),'--input',str(private/'gfas-input.json'),'--state',str(state),'--output',str(quant)],check=True,timeout=600)
    validated=validate_national_output(quant)
    if len(tracks['frames'])!=len(validated['frames']):raise ValueError('Forecast coverage differs between tracks and surface')
@@ -79,6 +83,8 @@ def run(output,engine,tracks_engine,gfas=None):
    tracks.update(scientific_mode="quasi_3d_gaussian_puff",trajectory_mode="massless_firms_trajectories",concentration_available=True,gfas_periods=source['periods'],gfas_mass_kg=source['total_observed_mass_kg'],gfas_source_sha256=source['source_sha256'],physics=dict(QUASI_PARAMETERS,grid_m=5000.),output_grid_m=5000.,numerical_gates='preserved raster/geometry/mass gates passed; no observational calibration',engine_and_gate_seconds=time.monotonic()-started,note='GFAS observed 24h PM2.5 flux × WGS84 cell area × real interval; uniform within actual source period. Original quasi3D H30/Kz1/2m assumptions preserved, 5km output grid. FIRMS tracks are massless and not added as emissions. Experimental, not observationally validated; no future GFAS source persistence.')
   except (ValueError,subprocess.SubprocessError) as error:
    tracks['concentration_error']=str(error)[:500];tracks['note']='Real GFAS retrieved; quantitative engine unavailable: '+str(error)[:300]+'. Massless trajectories remain available, no zero concentration invented.'
+ if not tracks.get('concentration_available') and previous and previous.get('concentration_available'):
+  save(root/'smoke/tracks-latest.json',tracks);previous['refresh_warning']='New quantitative run failed; retaining complete prior concentration/pinned-wind snapshot';save(root/'smoke/manifest.json',previous);return previous
 
  save(root/'smoke/manifest.json',tracks);return tracks
 if __name__=='__main__':
