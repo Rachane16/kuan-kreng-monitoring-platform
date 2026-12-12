@@ -54,7 +54,7 @@ jobs:
         run: |
           python scripts/unified_artifacts.py restore
           python scripts/unified_artifacts.py restore --kind state --target .private/unified/state
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             .private/unified/weather
@@ -125,6 +125,14 @@ jobs:
       - name: Remove ephemeral plaintext secrets
         if: always()
         run: python -c "from pathlib import Path; [p.unlink(missing_ok=True) for p in [Path('.private/unified/Extra_Trees_model.pkl'),Path('.private/unified/ads.cdsapirc')]]"
+      - name: Preserve verified native source cache even if publication gates fail
+        if: ${{ always() && !cancelled() }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .private/unified/weather
+            .private/unified/gfas
+          key: thailand-native-v1-${{ github.ref_name }}-${{ github.run_id }}
   deploy:
     needs: refresh
     if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish)

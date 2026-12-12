@@ -12,7 +12,7 @@ def inventory(root):
  for p in sorted(root.rglob('*')):
   if not p.is_file() or p.name=='publication.json':continue
   if p.is_symlink():raise ValueError('No snapshot symlinks')
-  if '.private' in p.parts or p.suffix in ['.pkl','.grib','.nc','.aesgcm'] or p.name.endswith('.cdsapirc'):raise ValueError('Private/raw file in public namespace')
+  if '.private' in p.relative_to(root).parts or p.suffix in ['.pkl','.grib','.nc','.aesgcm'] or p.name.endswith('.cdsapirc'):raise ValueError('Private/raw file in public namespace')
   files[p.relative_to(root).as_posix()]=dict(bytes=p.stat().st_size,sha256=hashlib.sha256(p.read_bytes()).hexdigest())
  if sum(v['bytes'] for v in files.values())>90*1024*1024:raise ValueError('Public Thailand snapshot exceeds90MiB budget')
  save(root/'publication.json',dict(schema_version=1,mock=False,generated_at_utc=stamp(),code_sha=os.getenv('GITHUB_SHA'),run_id=os.getenv('GITHUB_RUN_ID'),files=files));return files

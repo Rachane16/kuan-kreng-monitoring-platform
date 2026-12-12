@@ -13,6 +13,10 @@ class AutomationContracts(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);(root/'model.pkl').write_bytes(b'private')
    with self.assertRaises(ValueError):inventory(root)
+ def test_public_staging_may_live_in_private_parent_without_publishing_parent(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)/'.private'/'staging'/'thailand';save(root/'status.json',dict(mock=False,status='updated'));inventory(root);verify(root)
+   self.assertEqual(set(load(root/'publication.json')['files']),{'status.json'})
  def test_pinning_preserves_actual_old_wind_before_live_replacement(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);save(root/'smoke/manifest.json',dict(frames=[dict(trajectory_path='runs/old/trajectories/f000.geojson.gz')]))

@@ -26,7 +26,7 @@ function setTime(t){if(!Number.isFinite(Date.parse(t)))return;time=new Date(t).t
 function metric(title,value,note){return '<article class="national-metric"><small>'+title+'</small><strong>'+esc(value)+'</strong><p>'+esc(note)+'</p></article>';}
 try{
  const [boundary,air,grid,fireIndex,windIndex]=await Promise.all([json('boundary.geojson'),json('cams.json.gz'),json('cams-grid.geojson.gz'),json('fire/index.json'),json('wind/index.json')]);
- const winds=await Promise.all(windIndex.runs.map(r=>json(r.path)));smoke=await json('smoke/manifest.json',true);const smokeWinds=smoke?.wind_paths?await Promise.all(smoke.wind_paths.map(p=>json('smoke/'+p))):winds;
+ const winds=await Promise.all(windIndex.runs.map(r=>json(r.path)));smoke=await json('smoke/manifest.json',true);const pipelineStatus=await json('status.json',true);const smokeWinds=smoke?.wind_paths?await Promise.all(smoke.wind_paths.map(p=>json('smoke/'+p))):winds;
  boundaryLayer=L.geoJSON(boundary,{style:{color:'#247259',weight:1.6,dashArray:'5 4',fill:false},interactive:false}).addTo(map);map.fitBounds(boundaryLayer.getBounds(),{padding:[18,18]});
  PlatformMapControls.attach(map,{fitBounds:()=>boundaryLayer.getBounds(),toast:status});
  wind=GFSWind.attach(map,null);wind.mountControls($('map-wind-panel'));$('show-wind').checked=true;$('wind-source').closest('label').hidden=true;
@@ -36,10 +36,10 @@ try{
  $('open-about').onclick=()=>{$('th-provenance').open=true;$('th-provenance').scrollIntoView({behavior:'smooth'});};$('open-data-status').onclick=$('open-about').onclick;
  $('th-product').value=air.products[product]?product:'cams_et_pm25';product=$('th-product').value;$('th-pollutant').value=['pm25','pm1','pm01'].includes(pollutant)?pollutant:'pm25';pollutant=$('th-pollutant').value;
  $('th-product').onchange=()=>{product=$('th-product').value;updateURL();render();};$('th-pollutant').onchange=()=>{pollutant=$('th-pollutant').value;updateURL();render();};
- $('th-time').onchange=()=>setTime($('th-time').value+':00+07:00');$('th-now').onclick=()=>setTime(new Date(Math.floor(Date.now()/3600000)*3600000));$('th-hour').onchange=()=>setTime(new Date(Math.floor(Date.now()/3600000)*3600000+Number($('th-hour').value)*3600000));
+ $('th-time').onchange=()=>setTime($('th-time').value+':00+07:00');$('th-now').onclick=()=>setTime(new Date(Math.floor(Date.now()/3600000)*3600000));$('th-hour').onchange=()=>setTime(new Date(anchor()+Number($('th-hour').value)*3600000));
  $('th-latest').onclick=()=>{const d=fireIndex.days.filter(d=>d.national_count>0).at(-1);if(d)setTime(d.date+'T23:00:00+07:00');};
  $('th-smoke-latest').onclick=()=>{if(smoke){view='smoke';setTime(smoke.reference_time_utc);}else status('ยังไม่มีชุดควันที่ตรวจผ่าน · ไม่แสดงค่าจำลองแทน');};
- const anchor=()=>smoke&&view==='smoke'?Date.parse(smoke.reference_time_utc):Math.floor(Date.now()/3600000)*3600000;
+ const anchor=()=>smoke&&view==='smoke'?Date.parse(smoke.reference_time_utc):Date.parse(windIndex.reference_time_utc);
  $('th-prev-time').onclick=()=>setTime(new Date(Date.parse(time)-3600000));$('th-next-time').onclick=()=>setTime(new Date(Date.parse(time)+3600000));$('th-range').oninput=()=>setTime(new Date(anchor()+Number($('th-range').value)*3600000));
  $('th-play').onclick=()=>{if(playback){clearInterval(playback);playback=0;}else playback=setInterval(()=>{if(document.hidden)return;const next=(Number($('th-range').value)+1)%73;$('th-range').value=next;setTime(new Date(anchor()+next*3600000));},1500);$('th-play').setAttribute('aria-pressed',String(!!playback));$('th-play').textContent=playback?'Ⅱ':'▶';};
  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;updateURL();render();});
@@ -72,6 +72,7 @@ try{
   $('th-source-detail').innerHTML='<p><strong>'+esc(p.title)+'</strong> · หน่วย '+unit+' · valid '+esc(time)+'</p><p>รับข้อมูล '+esc(p.retrieved_at_utc)+' · CAMS native 0.4° / 3h; provider 1h · model cycle ไม่เปิดเผยโดยผู้ให้บริการ</p><p>ET: โมเดลเดิม 200 trees / feature AOD 0.47 รับ CAMS 550 nm ตามที่เจ้าของยอมรับ · experimental spatial / wavelength transfer · ไม่ฝึกใหม่หรือสอบเทียบ</p><p>PM₁ = 0.80 PM₂.₅ − 0.71; PM₀.₁ = 0.14 PM₂.₅ − 0.40 · ค่าติดลบเป็น NoData</p><p>FIRMS: MODIS, NOAA-20, NOAA-21 · UTC acquisition → วันไทย · recent seven-day feeds / เก็บสะสมในเครื่อง · ไม่อ้างว่าครบทุกการเกิดไฟ</p><p>Wind: '+esc(windData?.model_run_time||'NoData')+' · native 0.25° · m/s · U/V ชุดเดียวกับ Rust · ภาพเคลื่อนไหวเร่งเฉพาะการแสดงผล</p><p>OneData snapshot ไม่ครอบคลุมประเทศไทย จึงไม่ขยายสนามลมด้วยการเดาค่า · GFAS เป็นแหล่งมวลแยก ไม่คำนวณจาก FIRMS หรือเชื้อเพลิงควนเคร็ง</p><p>'+esc(smoke?.note||'Smoke concentration ยังไม่พร้อม: ไม่มีผล GFAS ที่ตรวจผ่านตรงเวลา')+'</p>';
   if(smoke?.gfas_periods?.length)$('th-source-detail').insertAdjacentHTML('beforeend','<p>GFAS: เฉพาะช่วงสังเกตจริง 24 ชม. ล่าสุดที่ใช้ได้ · '+esc(smoke.gfas_periods.map(p=>thai(p.start_utc)+' – '+thai(p.end_utc)).join('; '))+' · ไม่ใช่ควันสะสมจากทุกวันก่อนหน้า</p><p>อ้างอิงชุดควัน '+esc(thai(smoke.reference_time_utc))+' · ใช้สนามลมที่ผูกกับชุดนี้</p>');
   if(smoke?.refresh_warning){status($('th-status').textContent+' · ควันใช้ชุดที่ตรวจผ่านก่อนหน้า');$('th-source-detail').insertAdjacentHTML('beforeend','<p>'+esc(smoke.refresh_warning)+'</p>');}
+  if(pipelineStatus?.status==='partial'){const names={cams:'CAMS',firms:'FIRMS',gfas:'GFAS',wind:'GFS',smoke:'ควัน'};const retained=Object.entries(pipelineStatus.components||{}).filter(([,v])=>v.status==='retained').map(([k])=>names[k]||k);status($('th-status').textContent+' · ใช้ข้อมูลก่อนหน้าสำหรับ '+retained.join(', '));}
  }
  map.on('click',e=>{const v=wind.sample(e.latlng.lng,e.latlng.lat);$('wind-point-reading').textContent=v?'ลม '+fmt(v.speed)+' m/s · '+fmt(v.direction)+'° · '+thai(time):'NoData ณ จุดและเวลานี้';});
  window.addEventListener('pagehide',()=>{ticket++;clearInterval(playback);wind.destroy();map.remove();},{once:true});
