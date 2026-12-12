@@ -174,7 +174,7 @@
   function showPanel(active) {
     for (const button of panels) {
       const open = button === active;
-      if (button === layerTool && !matchMedia('(max-width: 1050px)').matches) continue;
+      if (button === layerTool) continue;
       button.setAttribute('aria-expanded', String(open));
       $(button.getAttribute('aria-controls')).hidden = !open;
     }
