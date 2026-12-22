@@ -49,7 +49,7 @@ def gfas_source(reference):
 def retain_private_cache():
  import re
  base=Path('.private/unified').resolve()
- for name,pattern,count in [('weather',r'\d{10}-regional',4),('weather/sea-v2',r'\d{10}-regional',4),('weather/sea-v2',r'\d{10}-regional',4),('gfas',r'\d{4}-\d{2}-\d{2}',3)]:
+ for name,pattern,count in [('weather',r'\d{10}-regional',4),('weather/sea-v2',r'\d{10}-regional',4),('gfas',r'\d{4}-\d{2}-\d{2}',3)]:
   root=base/name
   if not root.exists():continue
   dirs=sorted([p for p in root.iterdir() if p.is_dir() and re.fullmatch(pattern,p.name)],key=lambda p:p.name,reverse=True)

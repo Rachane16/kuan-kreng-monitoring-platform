@@ -63,6 +63,7 @@ jobs:
           restore-keys: |
             sea-native-v2-${{ github.ref_name }}-
             sea-native-v2-main-
+            sea-native-v2-
       - name: Prepare original private model and ADS credentials
         env:
           MODEL_DECRYPT_KEY_B64: ${{ secrets.UNIFIED_MODEL_DECRYPT_KEY_B64 }}
