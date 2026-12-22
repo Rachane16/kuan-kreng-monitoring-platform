@@ -59,10 +59,10 @@ jobs:
           path: |
             .private/unified/weather
             .private/unified/gfas
-          key: thailand-native-v1-${{ github.ref_name }}-${{ github.run_id }}
+          key: sea-native-v2-${{ github.ref_name }}-${{ github.run_id }}
           restore-keys: |
-            thailand-native-v1-${{ github.ref_name }}-
-            thailand-native-v1-main-
+            sea-native-v2-${{ github.ref_name }}-
+            sea-native-v2-main-
       - name: Prepare original private model and ADS credentials
         env:
           MODEL_DECRYPT_KEY_B64: ${{ secrets.UNIFIED_MODEL_DECRYPT_KEY_B64 }}
@@ -132,7 +132,7 @@ jobs:
           path: |
             .private/unified/weather
             .private/unified/gfas
-          key: thailand-native-v1-${{ github.ref_name }}-${{ github.run_id }}
+          key: sea-native-v2-${{ github.ref_name }}-${{ github.run_id }}
   deploy:
     needs: refresh
     if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish)

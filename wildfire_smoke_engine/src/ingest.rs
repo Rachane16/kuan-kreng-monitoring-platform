@@ -48,7 +48,7 @@ impl Input {
                     .as_u64()
                     .ok_or_else(|| anyhow::anyhow!("invalid puff capacity"))?;
                 ensure!(
-                    (100_000..=150_000).contains(&n),
+                    (100_000..=300_000).contains(&n),
                     "puff capacity outside bounded range"
                 );
                 Ok(n as usize)

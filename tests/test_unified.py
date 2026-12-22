@@ -32,9 +32,9 @@ class UnifiedContracts(unittest.TestCase):
  def test_real_weather_domain_and_source_times(self):
   path=Path('web/data/thailand/wind/index.json')
   if not path.exists():self.skipTest('Optional real snapshot absent')
-  data=load(path);self.assertFalse(data['mock']);self.assertEqual(data['domain'],[90,0,112,26])
+  data=load(path);self.assertFalse(data['mock']);self.assertIn(data['domain'],[[90,0,112,26],[90,-12,142,26]])
   for record in data['runs']:
-   field=load(path.parent.parent/record['path']);self.assertEqual(len(field['latitudes']),105);self.assertEqual(len(field['longitudes']),89)
+   field=load(path.parent.parent/record['path']);self.assertEqual(len(field['latitudes']),int((data['domain'][3]-data['domain'][1])/.25)+1);self.assertEqual(len(field['longitudes']),int((data['domain'][2]-data['domain'][0])/.25)+1)
    run=datetime.fromisoformat(field['model_run_time'].replace('Z','+00:00')).timestamp()
    for frame in field['frames']:self.assertEqual(datetime.fromisoformat(frame['valid_time'].replace('Z','+00:00')).timestamp(),run+frame['forecast_hour']*3600)
  def test_real_massless_trajectories_have_no_invented_mass(self):

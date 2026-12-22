@@ -11,7 +11,8 @@ def parse(text,satellite,boundary):
  for row in csv.DictReader(io.StringIO(text)):
   lon,lat=float(row['longitude']),float(row['latitude']);clock=str(row['acq_time']).zfill(4);t=datetime.fromisoformat(row['acq_date']+'T'+clock[:2]+':'+clock[2:]+':00+00:00')
   if not -180<=lon<=180 or not -85<lat<85:raise ValueError('Invalid FIRMS coordinate')
-  if not 90<=lon<=112 or not 0<=lat<=26:continue
+  west,south,east,north=DOMAINS['regional']
+  if not west<=lon<=east or not south<=lat<=north:continue
   if t>datetime.now(timezone.utc)+timedelta(minutes=5):raise ValueError('Future FIRMS acquisition')
   actual=row.get('satellite') or satellite;identity=hashlib.sha256(f'{actual}|{t.isoformat()}|{lon}|{lat}|{row.get("instrument","")}'.encode()).hexdigest()[:24]
   if identity in ids:continue

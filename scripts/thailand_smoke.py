@@ -1,7 +1,7 @@
 """Independent national tracks and GFAS quasi3D state; uses preserved Rust physics."""
 import argparse,subprocess,shutil,hashlib,time
 from pathlib import Path
-from unified_common import load,save,stamp
+from unified_common import load,save,stamp,DOMAINS
 from smoke_gaussian import QUASI_PARAMETERS,validate_frame,validate_surface_frame,validate_polygon
 from smoke_pipeline import timestamp
 
@@ -45,6 +45,18 @@ def validate_national_output(quant):
   if i%12==0:print(f'National surface/raster/mass gates {i+1}/{len(manifest["frames"])}',flush=True)
  return manifest
 
+def representative_sources(sources,limit=128):
+ """Spatial round-robin; every source is still integrated by Rust."""
+ from collections import defaultdict,deque
+ bins=defaultdict(list)
+ for identity,s in sorted(sources.items()):bins[(int((s['lon']-90)//2),int((s['lat']+12)//2))].append(identity)
+ queues=[deque(v) for _,v in sorted(bins.items())];selected=set()
+ while queues and len(selected)<limit:
+  for q in queues:
+   if q and len(selected)<limit:selected.add(q.popleft())
+  queues=[q for q in queues if q]
+ return selected
+
 def run(output,engine,tracks_engine,gfas=None):
  root=Path(output);private=Path('.private/unified');weather=load(private/'engine-weather.json');reference=weather['reference'];earliest=min(w['frames'][0]['time'] for w in weather['winds']);sources={}
  previous=load(root/'smoke/manifest.json') if (root/'smoke/manifest.json').exists() else None
@@ -52,17 +64,17 @@ def run(output,engine,tracks_engine,gfas=None):
   for f in load(root/item['path'])['features']:
    p=f['properties'];t=timestamp(p['acquired_utc'])
    if earliest<=t<=reference:sources[p['id']]=dict(id=p['id'],lon=f['geometry']['coordinates'][0],lat=f['geometry']['coordinates'][1],acquired=t)
- if len(sources)>5000:raise ValueError('Actual FIRMS source budget exceeded; do not silently subsample')
+ if len(sources)>15000:raise ValueError('Actual FIRMS source budget exceeded; do not silently subsample')
  common=dict(schema_version=1,reference=reference,mock=False,source_state='available',events=[],winds=weather['winds'],provenance=dict(domain='southeast_asia',physical_wind_unit='m/s',experimental=True))
  stage=private/'tracks-stage';save(private/'tracks-input.json',dict(weather=common,sources=list(sources.values())))
  subprocess.run([str(Path(tracks_engine).resolve()),'--input',str(private/'tracks-input.json'),'--output',str(stage)],check=True,timeout=180)
  tracks=load(stage/'manifest.json');identity=hashlib.sha256((private/'tracks-input.json').read_bytes()).hexdigest()[:16];runpath=f'runs/{reference}-{identity}';published=root/'smoke'/runpath
  # Integrate all eligible observations; publish bounded representative paths.
  # FIRMS markers retain every actual detection, independently of this display cap.
- display=set(sorted(sources)[:128])
+ display=representative_sources(sources)
  for frame in tracks['frames']:
   relative=frame['trajectory_path'];fc=load(stage/relative);fc['features']=[f for f in fc['features'] if f['properties']['source_id'] in display];save(published/(relative+'.gz'),fc);frame['trajectory_path']=runpath+'/'+relative+'.gz'
- tracks.update(generated_at_utc=stamp(),domain='southeast_asia',trajectory_display='128 deterministic representative paths; all eligible sources integrated privately',display_source_count=len(display),concentration_available=False,note='FIRMS massless trajectories; GFAS concentration unavailable until the separate daily adapter and numerical gates pass.')
+ tracks.update(generated_at_utc=stamp(),domain='southeast_asia',coverage=dict(bounds=DOMAINS['regional'],countries_included=['TH','MY','ID'],scope='Regional rectangle including complete Thailand, Malaysia and Indonesia; other regional sources retained'),trajectory_display='128 spatially balanced deterministic representative paths; all eligible sources integrated privately',display_source_count=len(display),concentration_available=False,note='FIRMS massless trajectories; GFAS concentration unavailable until the separate daily adapter and numerical gates pass.')
  tracks['wind_paths']=[]
  for i,record in enumerate(load(root/'wind/index.json')['runs']):
   path=runpath+f'/wind/{i}.json.gz';save(root/'smoke'/path,load(root/record['path']));tracks['wind_paths'].append(path)
@@ -72,8 +84,8 @@ def run(output,engine,tracks_engine,gfas=None):
    if any(e['start']<earliest for e in source['events']):raise ValueError('Missing real historical meteorology for GFAS release interval')
    # No future GFAS emissions and no inference from FIRMS counts.
    payload=dict(common,events=[e for e in source['events'] if e['start']<=reference],dispersion=dict(QUASI_PARAMETERS,grid_m=5000.),meteorology=weather['meteorology'])
-   payload['provenance']=dict(common['provenance'],gfas={k:v for k,v in source.items() if k!='events'},national_fuel_classification=False,future_fire_emissions=False,compute_budget=dict(max_active_puffs=150000))
-   save(private/'gfas-input.json',payload);quant=private/'gfas-stage';state=private/'state/gfas'/source['source_sha256'][:16]/'state.bin';state.parent.mkdir(parents=True,exist_ok=True)
+   payload['provenance']=dict(common['provenance'],gfas={k:v for k,v in source.items() if k!='events'},national_fuel_classification=False,future_fire_emissions=False,compute_budget=dict(max_active_puffs=300000))
+   save(private/'gfas-input.json',payload);quant=private/'gfas-stage';state=private/'state/gfas-sea-v2'/source['source_sha256'][:16]/'state.bin';state.parent.mkdir(parents=True,exist_ok=True)
    started=time.monotonic();subprocess.run([str(Path(engine).resolve()),'--input',str(private/'gfas-input.json'),'--state',str(state),'--output',str(quant)],check=True,timeout=900)
    validated=validate_national_output(quant)
    if len(tracks['frames'])!=len(validated['frames']):raise ValueError('Forecast coverage differs between tracks and surface')

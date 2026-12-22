@@ -190,7 +190,7 @@ mod tests {
         assert_eq!(input.max_active_puffs().unwrap(), 100000);
         input.provenance = json!({"compute_budget":{"max_active_puffs":150000}});
         assert_eq!(input.max_active_puffs().unwrap(), 150000);
-        input.provenance = json!({"compute_budget":{"max_active_puffs":150001}});
+        input.provenance = json!({"compute_budget":{"max_active_puffs":300001}});
         assert!(input.validate().is_err());
     }
 }

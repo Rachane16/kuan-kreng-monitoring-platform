@@ -49,7 +49,7 @@ def gfas_source(reference):
 def retain_private_cache():
  import re
  base=Path('.private/unified').resolve()
- for name,pattern,count in [('weather',r'\d{10}-regional',4),('gfas',r'\d{4}-\d{2}-\d{2}',3)]:
+ for name,pattern,count in [('weather',r'\d{10}-regional',4),('weather/sea-v2',r'\d{10}-regional',4),('weather/sea-v2',r'\d{10}-regional',4),('gfas',r'\d{4}-\d{2}-\d{2}',3)]:
   root=base/name
   if not root.exists():continue
   dirs=sorted([p for p in root.iterdir() if p.is_dir() and re.fullmatch(pattern,p.name)],key=lambda p:p.name,reverse=True)
@@ -96,8 +96,8 @@ def refresh(output,engine,tracks_engine,require_fresh=False):
   if backup.resolve().parent!=root.resolve().parent:raise ValueError('Unsafe staging backup')
   shutil.rmtree(backup);save(private/'last-refresh.json',report)
  if source and status.get('smoke',{}).get('status')=='updated':
-  checkpoint=private/'checkpoint';checkpoint.mkdir(exist_ok=True);name=source['source_sha256'][:16];target=checkpoint/'gfas'/name;target.mkdir(parents=True,exist_ok=True)
-  for filename in ['state.bin','state.json']:shutil.copy2(private/'state/gfas'/name/filename,target/filename)
+  checkpoint=private/'checkpoint';checkpoint.mkdir(exist_ok=True);name=source['source_sha256'][:16];target=checkpoint/'gfas-sea-v2'/name;target.mkdir(parents=True,exist_ok=True)
+  for filename in ['state.bin','state.json']:shutil.copy2(private/'state/gfas-sea-v2'/name/filename,target/filename)
  retain_private_cache();print('National refresh result: '+report['status'],flush=True);return report
 if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('--output',type=Path,default=Path('web/data/thailand'));p.add_argument('--engine',type=Path,default=Path('wildfire_smoke_engine/target/release/wildfire_smoke_engine'));p.add_argument('--tracks-engine',type=Path,default=Path('wildfire_smoke_engine/target/release/smoke_tracks'));p.add_argument('--require-fresh',action='store_true');a=p.parse_args();refresh(a.output,a.engine,a.tracks_engine,a.require_fresh)

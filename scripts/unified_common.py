@@ -5,7 +5,7 @@ from pathlib import Path
 import requests
 from pyproj import Geod
 
-DOMAINS={'thailand':[97.,5.,106.,21.],'regional':[90.,0.,112.,26.]}
+DOMAINS={'thailand':[97.,5.,106.,21.],'regional':[90.,-12.,142.,26.]}
 GEOD=Geod(ellps='WGS84')
 def stamp():return datetime.now(timezone.utc).isoformat().replace('+00:00','Z')
 def digest(raw):return hashlib.sha256(raw).hexdigest()

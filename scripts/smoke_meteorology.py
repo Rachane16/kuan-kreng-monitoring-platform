@@ -52,7 +52,7 @@ def decode(raw,run,lead,names,source_url,byte_range,regional=False,bounds=BOUNDS
  import numpy as np
  from eccodes import codes_new_from_message,codes_get,codes_get_array,codes_release
  ny=int(round((bounds[3]-bounds[1])/.25))+1;nx=int(round((bounds[2]-bounds[0])/.25))+1
- if not 4<=nx*ny<=20000:raise ValueError("Regional meteorology cell budget")
+ if not 4<=nx*ny<=40000:raise ValueError("Regional meteorology cell budget")
  result={};records={};axes=None
  offset=0
  while offset<len(raw):
@@ -136,7 +136,7 @@ def acquire_archive(run,last,cache,enhanced=True):
 def engine_met(m):
  if not m.get('verified') or len(m['bounds'])!=4 or m['native_resolution_degrees']!=.25:raise ValueError('Unverified vertical meteorology')
  points=len(m['latitudes'])*len(m['longitudes'])
- if not 4<=points<=20000 or m['bounds']!=[m['longitudes'][0],m['latitudes'][0],m['longitudes'][-1],m['latitudes'][-1]]:raise ValueError('Vertical domain/axes mismatch')
+ if not 4<=points<=40000 or m['bounds']!=[m['longitudes'][0],m['latitudes'][0],m['longitudes'][-1],m['latitudes'][-1]]:raise ValueError('Vertical domain/axes mismatch')
  if len(m['frames'])!=len(m['records']):raise ValueError('Missing meteorological provenance')
  for f,record in zip(m['frames'],m['records']):
   fields=record.get('fields',record)
@@ -152,7 +152,7 @@ def acquire_current(run,reference,cache,bounds=BOUNDS,horizon=72):
  Profiles remain optional: live baseline uses 10m transport explicitly.
  """
  cache.mkdir(parents=True,exist_ok=True);points=(int(round((bounds[3]-bounds[1])/.25))+1)*(int(round((bounds[2]-bounds[0])/.25))+1)
- if not 4<=points<=20000:raise ValueError("Regional meteorology cell budget")
+ if not 4<=points<=40000:raise ValueError("Regional meteorology cell budget")
  last=min(120,(reference-run)//3600+horizon)
  if not 0<=reference-run<=120*3600:raise ValueError('Current GFS run does not cover NOW')
  frames=[];records=[];axes=None;downloaded=0;started=time.perf_counter();network=0.
