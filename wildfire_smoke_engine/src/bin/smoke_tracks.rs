@@ -23,6 +23,8 @@ struct Source {
 struct Tracks {
     weather: Input,
     sources: Vec<Source>,
+    #[serde(default)]
+    display_source_ids: Option<BTreeSet<String>>,
 }
 struct Track {
     source: Source,
@@ -69,7 +71,7 @@ fn main() -> Result<()> {
         payload.weather.events.is_empty(),
         "massless mode accepts no emissions"
     );
-    ensure!(payload.sources.len() <= 5000, "source budget");
+    ensure!(payload.sources.len() <= 15000, "source budget");
     let mut ids = BTreeSet::new();
     let mut tracks = Vec::new();
     for source in payload.sources {
@@ -106,7 +108,7 @@ fn main() -> Result<()> {
         let mut features = Vec::new();
         for track in &mut tracks {
             advance(track, time, &payload.weather);
-            if track.points.len() < 2 {
+            if payload.display_source_ids.as_ref().is_some_and(|ids| !ids.contains(&track.source.id)) || track.points.len() < 2 {
                 continue;
             }
             // Hourly vertices plus actual source/terminal time, not all 5-minute RK2 steps.

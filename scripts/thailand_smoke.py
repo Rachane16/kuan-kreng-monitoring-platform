@@ -66,12 +66,12 @@ def run(output,engine,tracks_engine,gfas=None):
    if earliest<=t<=reference:sources[p['id']]=dict(id=p['id'],lon=f['geometry']['coordinates'][0],lat=f['geometry']['coordinates'][1],acquired=t)
  if len(sources)>15000:raise ValueError('Actual FIRMS source budget exceeded; do not silently subsample')
  common=dict(schema_version=1,reference=reference,mock=False,source_state='available',events=[],winds=weather['winds'],provenance=dict(domain='southeast_asia',physical_wind_unit='m/s',experimental=True))
- stage=private/'tracks-stage';save(private/'tracks-input.json',dict(weather=common,sources=list(sources.values())))
+ display=representative_sources(sources)
+ stage=private/'tracks-stage';save(private/'tracks-input.json',dict(weather=common,sources=list(sources.values()),display_source_ids=sorted(display)))
  subprocess.run([str(Path(tracks_engine).resolve()),'--input',str(private/'tracks-input.json'),'--output',str(stage)],check=True,timeout=180)
  tracks=load(stage/'manifest.json');identity=hashlib.sha256((private/'tracks-input.json').read_bytes()).hexdigest()[:16];runpath=f'runs/{reference}-{identity}';published=root/'smoke'/runpath
  # Integrate all eligible observations; publish bounded representative paths.
  # FIRMS markers retain every actual detection, independently of this display cap.
- display=representative_sources(sources)
  for frame in tracks['frames']:
   relative=frame['trajectory_path'];fc=load(stage/relative);fc['features']=[f for f in fc['features'] if f['properties']['source_id'] in display];save(published/(relative+'.gz'),fc);frame['trajectory_path']=runpath+'/'+relative+'.gz'
  tracks.update(generated_at_utc=stamp(),domain='southeast_asia',coverage=dict(bounds=DOMAINS['regional'],countries_included=['TH','MY','ID'],scope='Regional rectangle including complete Thailand, Malaysia and Indonesia; other regional sources retained'),trajectory_display='128 spatially balanced deterministic representative paths; all eligible sources integrated privately',display_source_count=len(display),concentration_available=False,note='FIRMS massless trajectories; GFAS concentration unavailable until the separate daily adapter and numerical gates pass.')
