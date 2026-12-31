@@ -1,0 +1,1 @@
+{"schema_version":1,"date":"2027-01-01","unit":"ug/m3","pollutant":"pm25","hours":[{"start_utc":"2026-12-31T17:00:00Z","end_utc":"2026-12-31T18:00:00Z","values":{"68061839a24374609f4df379":65.45,"5ffd7fbceefb0ccacd581373":49.95}}]}
